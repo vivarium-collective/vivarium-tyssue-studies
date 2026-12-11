@@ -48,11 +48,13 @@ dependencies = [
     "ipywidgets",
     # Web-based workspace dashboard (server + templates + assets + lib helpers);
     # provides the `vivarium-workbench serve` CLI invoked by scripts/serve.sh and
-    # the Dockerfile CMD. Resolved via [tool.uv.sources] below, pinned to the v0.5.8
-    # release: it sends runs to compose-api when `--backend-base-url` names it (the lock
-    # had pinned 0.3.78, which has no compose-api dispatch, so runs stayed local).
+    # the Dockerfile CMD. Resolved via [tool.uv.sources] below, tracking main: it
+    # sends runs to compose-api when `--backend-base-url` names it. (Was pinned to
+    # tag v0.5.8, but that caps viva-discovery-engine<0.8, which is unsatisfiable
+    # against current viva-superpowers — it requires viva-discovery-engine>=0.9.8.
+    # Current workbench main allows the 0.9.x line, so the pin tracks main.)
     # [chat]: the chat panel.
-    "vivarium-workbench[chat]>=0.5.8",
+    "vivarium-workbench[chat]>=0.6",
     # ParquetEmitter — the workspace's default emitter (see workspace.yaml
     # runtime.default_emitter and vivarium_tyssue.core). The [parquet] extra pulls
     # polars/pyarrow/duckdb/fsspec. Not on PyPI; reference the repo directly.
@@ -100,7 +102,7 @@ build-backend = "hatchling.build"
 # correct git refs for all four packages.
 [tool.uv]
 override-dependencies = [
-    "vivarium-workbench[chat] @ git+https://github.com/vivarium-collective/vivarium-workbench.git@v0.5.8",
+    "vivarium-workbench[chat] @ git+https://github.com/vivarium-collective/vivarium-workbench.git",
     "viva-tellurium @ git+https://github.com/vivarium-collective/viva-tellurium.git",
     "viva-simbio @ git+https://github.com/vivarium-collective/viva-simbio.git",
     "viva-copasi @ git+https://github.com/vivarium-collective/viva-copasi.git@6ab8c7b93b87116015bd721e0306a3cc6c50c060",
@@ -131,7 +133,7 @@ vivarium-tyssue = { git = "https://github.com/vivarium-collective/vivarium-tyssu
 # .gitmodules uses an https URL for the docs submodule, so installers without an ssh
 # client (compose-api's lock, sandboxed builds) can clone it.
 tyssue = { git = "https://github.com/vivarium-collective/vivatyssue.git", rev = "29671f1030bb90d4ef58b091811e46d3e278b64a" }
-vivarium-workbench = { git = "https://github.com/vivarium-collective/vivarium-workbench.git", tag = "v0.5.8" }
+vivarium-workbench = { git = "https://github.com/vivarium-collective/vivarium-workbench.git" }
 viva-tellurium = { git = "https://github.com/vivarium-collective/viva-tellurium.git" }
 viva-simbio = { git = "https://github.com/vivarium-collective/viva-simbio.git" }
 viva-copasi = { git = "https://github.com/vivarium-collective/viva-copasi.git", rev = "6ab8c7b93b87116015bd721e0306a3cc6c50c060" }

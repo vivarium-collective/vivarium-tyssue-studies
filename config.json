@@ -1,6 +1,6 @@
 {
   "mode": "snapshot",
-  "repo": "https://github.com/vivarium-collective/vivarium-tyssue-studies.git",
-  "commit": "a222db23ece9fa72251c8b3f7f0099a5e3c00964",
-  "generated_from_ref": "HEAD"
+  "repo": "https://github.com/vivarium-collective/vivarium-tyssue-studies",
+  "commit": "15ee2a2bdb7b245846356d49711015ddb19cb986",
+  "generated_from_ref": "master"
 }

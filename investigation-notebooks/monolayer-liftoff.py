@@ -66,8 +66,8 @@ if _env and Path(_env).is_dir():
     REPO = Path(_env)
 if REPO is None:
     REPO = _find_repo_root(Path.cwd().resolve())
-if REPO is None and Path('/Users/eranagmon/code/vivarium-tyssue-studies--publish').is_dir():
-    REPO = Path('/Users/eranagmon/code/vivarium-tyssue-studies--publish')
+if REPO is None and Path('/Users/eranagmon/code/vivarium-tyssue-studies--shell-host-bundle').is_dir():
+    REPO = Path('/Users/eranagmon/code/vivarium-tyssue-studies--shell-host-bundle')
 if REPO is None:
     REPO = Path.cwd()
 sys.path.insert(0, str(REPO))

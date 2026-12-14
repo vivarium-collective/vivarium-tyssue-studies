@@ -1,1 +1,1 @@
-{"repo": "https://github.com/vivarium-collective/vivarium-tyssue-studies", "commit": "85ab2403113ac307eaf17b0cd1d55cf51beb1402", "branch": "publish-dashboard-bundle", "workspace": "tyssue", "lockfile": "uv.lock@4126b84c4851", "results": {"runs": []}, "simulator_id": null}
+{"repo": "https://github.com/vivarium-collective/vivarium-tyssue-studies", "commit": "a222db23ece9fa72251c8b3f7f0099a5e3c00964", "branch": "HEAD", "workspace": "tyssue", "lockfile": "uv.lock@3a44905de36a", "results": {"runs": []}, "simulator_id": null}

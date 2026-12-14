@@ -43,7 +43,7 @@
     } catch (e) { /* private mode / no URL support — falls back to default workspace */ }
   })();
 </script>
-<script src="/vivarium-tyssue-studies/assets/session.js"></script>
+<script>(function(){var SHELL="https://vivaworkbench.org/app/assets/",BAKED="/vivarium-tyssue-studies/assets/";var F=["session.js", "data-source.js", "backend-features.js", "render-helpers.js", "toast.js", "plugins-market.js", "confirm-modal.js", "col-resize.js", "sim-table.js", "progress-track.js", "investigation-switcher.js", "branch-source.js", "session-status.js", "workspace-picker.js", "about-pop.js", "viv-context.js"],base=SHELL;try{var x=new XMLHttpRequest();x.open('HEAD',SHELL+F[0],false);x.send();if(!(x.status>=200&&x.status<400))base=BAKED;}catch(e){base=BAKED;}(function nx(i){if(i>=F.length)return;var s=document.createElement('script');s.src=base+F[i];s.onload=function(){nx(i+1);};s.onerror=function(){if(base!==BAKED){var b=document.createElement('script');b.src=BAKED+F[i];b.onload=function(){nx(i+1);};b.onerror=function(){nx(i+1);};document.head.appendChild(b);}else{nx(i+1);}};document.head.appendChild(s);})(0);})();</script>
 <script>
 // Per-workspace branding (rail logo, title, brand text) is resolved
 // server-side at GET / and is NOT re-applied by any client script. The
@@ -913,14 +913,14 @@ a.viv-bs-commit:hover { text-decoration: underline; }
           <span class="viv-wsp-trigger-names">
             <strong><a class="viv-ws-home-link" href="https://github.com/vivarium-collective/vivarium-tyssue-studies" target="_blank" rel="noopener"
                  title="Open tyssue home" onclick="event.stopPropagation()">tyssue</a></strong>
-            <span class="viv-wsp-trigger-branch" title="branch: publish-dashboard-bundle">publish-dashboard-bundle</span>
+            <span class="viv-wsp-trigger-branch" title="branch: HEAD">HEAD</span>
           </span>
         </span>
         <span class="viv-wsp-trigger-caret" aria-hidden="true">▾</span>
         <!-- Shown only when the rail is collapsed: a hover flyout naming the workspace. -->
         <span class="viv-ws-flyout" aria-hidden="true">
           <strong><a class="viv-ws-home-link" href="https://github.com/vivarium-collective/vivarium-tyssue-studies" target="_blank" rel="noopener" onclick="event.stopPropagation()">tyssue</a></strong>
-          <span class="viv-ws-flyout-branch">publish-dashboard-bundle</span>
+          <span class="viv-ws-flyout-branch">HEAD</span>
           <span class="viv-ws-flyout-hint">click to switch workspace</span>
         </span>
       </div>
@@ -2894,7 +2894,7 @@ Nothing on <code id="pr-base-display-2">main</code> changes until someone presse
      local-server mode (default) fetches from the same-origin /api/* endpoints.
      Hosted mode (sub-projects #2/#3) will set a different config here. -->
 
-<script>window.__DASH_CONFIG__ = { mode: "snapshot", interactiveUrl: "https://github.com/vivarium-collective/vivarium-Tyssue-studies", basePath: "/vivarium-tyssue-studies", inputsDownloadBase: "https://github.com/vivarium-collective/vivarium-tyssue-studies/raw/publish-dashboard-bundle/workspace", provenance: {"repo_slug": "vivarium-collective/vivarium-tyssue-studies", "repo_url": "https://github.com/vivarium-collective/vivarium-tyssue-studies", "commit": "85ab2403113ac307eaf17b0cd1d55cf51beb1402", "commit_url": "https://github.com/vivarium-collective/vivarium-tyssue-studies/commit/85ab2403113ac307eaf17b0cd1d55cf51beb1402", "branch": "publish-dashboard-bundle", "lockfile": "uv.lock@4126b84c4851", "generated_at": "2026-12-14 01:36 UTC"} };</script>
+<script>window.__DASH_CONFIG__ = { mode: "snapshot", interactiveUrl: "https://github.com/vivarium-collective/vivarium-tyssue-studies", basePath: "/vivarium-tyssue-studies", inputsDownloadBase: "https://github.com/vivarium-collective/vivarium-tyssue-studies/raw/HEAD/workspace", provenance: {"repo_slug": "vivarium-collective/vivarium-tyssue-studies", "repo_url": "https://github.com/vivarium-collective/vivarium-tyssue-studies", "commit": "a222db23ece9fa72251c8b3f7f0099a5e3c00964", "commit_url": "https://github.com/vivarium-collective/vivarium-tyssue-studies/commit/a222db23ece9fa72251c8b3f7f0099a5e3c00964", "branch": "HEAD", "lockfile": "uv.lock@3a44905de36a", "generated_at": "2026-12-14 03:35 UTC"} };</script>
 
 <!-- Derive the global URL prefix from the (possibly publish-injected) config.
      Many renderers prefix workspace-root-absolute links (/studies/, /api/)
@@ -2905,12 +2905,6 @@ Nothing on <code id="pr-base-display-2">main</code> changes until someone presse
      SEPARATE tag after the config line publish.py rewrites, so it always reads
      the injected basePath. -->
 <script>window.__BASE_PATH__ = (window.__DASH_CONFIG__ && window.__DASH_CONFIG__.basePath) || "";</script>
-<script src="/vivarium-tyssue-studies/assets/data-source.js"></script>
-<script src="/vivarium-tyssue-studies/assets/backend-features.js"></script>
-<script src="/vivarium-tyssue-studies/assets/render-helpers.js"></script>
-<script src="/vivarium-tyssue-studies/assets/toast.js"></script>
-<script src="/vivarium-tyssue-studies/assets/plugins-market.js"></script>
-<script src="/vivarium-tyssue-studies/assets/confirm-modal.js"></script>
 <script src="/vivarium-tyssue-studies/assets/server-reload.js" onerror="/* reload watcher unavailable */"></script>
 <script src="/vivarium-tyssue-studies/assets/client.js" onerror="/* live mode unavailable */"></script>
 <!-- recent-runs.js: live "Recent runs" panel on the workspace-home view, fed by
@@ -2919,7 +2913,6 @@ Nothing on <code id="pr-base-display-2">main</code> changes until someone presse
 <script src="/vivarium-tyssue-studies/assets/recent-runs.js" onerror="/* recent-runs panel unavailable */"></script>
 <script src="/vivarium-tyssue-studies/assets/aig-graph.js" onerror="/* aig-graph unavailable */"></script>
 <script src="/vivarium-tyssue-studies/assets/audit.js" onerror="/* audit view unavailable */"></script>
-<script src="/vivarium-tyssue-studies/assets/col-resize.js"></script>
 <!-- chat-core.js provides the shared dock math (VivChatCore); panel-dock.js the shared
      dockable-panel engine (VivPanelDock). Both must load BEFORE process-code.js and
      chat.js, which build their panels on them. -->
@@ -2927,8 +2920,6 @@ Nothing on <code id="pr-base-display-2">main</code> changes until someone presse
 <script src="/vivarium-tyssue-studies/assets/panel-dock.js" onerror="/* dockable panels unavailable */"></script>
 <script src="/vivarium-tyssue-studies/assets/process-code.js" onerror="/* process-code panel unavailable */"></script>
 <script src="/vivarium-tyssue-studies/assets/perfetto-open.js" onerror="/* trace action unavailable */"></script>
-<script src="/vivarium-tyssue-studies/assets/sim-table.js"></script>
-<script src="/vivarium-tyssue-studies/assets/progress-track.js"></script>
 <!-- composite-card.js: the shared composite-card renderer (extracted from
      walkthrough.js, study-spine-reorg Task 6) — MUST load before
      walkthrough.js, which now calls these functions as globals rather than
@@ -2976,14 +2967,8 @@ Nothing on <code id="pr-base-display-2">main</code> changes until someone presse
      it used to drive has been repurposed into the investigation switcher
      (investigation-switcher.js). The /api/workspaces endpoints remain available
      for CLI tooling. -->
-<script src="/vivarium-tyssue-studies/assets/investigation-switcher.js"></script>
-<script src="/vivarium-tyssue-studies/assets/branch-source.js"></script>
 <!-- Encode this tab's workspace materialization state in the favicon + title
      (session-per-tab): ready / ⏳ preparing / ⚠️ failed. -->
-<script src="/vivarium-tyssue-studies/assets/session-status.js"></script>
-<script src="/vivarium-tyssue-studies/assets/workspace-picker.js"></script>
-<script src="/vivarium-tyssue-studies/assets/about-pop.js"></script>
-<script src="/vivarium-tyssue-studies/assets/viv-context.js"></script>
 <!-- Plugin loader: registers enabled plugins' panels/assets from /api/plugins/manifest. Generic; never edited per-plugin. -->
 <script src="/vivarium-tyssue-studies/assets/plugin-loader.js" onerror="/* plugins unavailable */"></script>
 <!-- Rail customize: per-workspace show/hide/reorder of rail entries + EXTENSIONS

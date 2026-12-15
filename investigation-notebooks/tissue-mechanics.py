@@ -358,7 +358,7 @@ _save_viz('stochastic-tension', 'Shape_snapshots_top_view', _render_one('local:T
 #
 # Declared parameter sets (`study.yaml` variants):
 #
-# - **reference** — `interval=0.1`
+# - **reference** — `interval=0.1`, `face_df.prefered_perimeter=0.0`
 
 # ### The model & its parameters
 #

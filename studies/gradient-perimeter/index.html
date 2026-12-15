@@ -680,7 +680,7 @@ h1.study-title{font-size:1.35em;line-height:1.26;font-weight:700}
             
             
             <div class="finding-evidence">
-              <strong>observed:</strong> corr(x, perimeter) = -0.83; perimeter range 6.0 -&gt; 8.5 dimensionless · 
+              <strong>observed:</strong> corr(x, perimeter) = -0.85; perimeter range ~4.8 -&gt; ~3.8; shape index 3.80 -&gt; 3.96 dimensionless · 
               
               
               
@@ -875,7 +875,7 @@ h1.study-title{font-size:1.35em;line-height:1.26;font-weight:700}
           </div>
           
           <div class="var-overrides">
-            <span class="ovr-chip"><span class="ovr-k">interval</span><span class="ovr-eq">=</span><span class="ovr-v">0.1</span></span>
+            <span class="ovr-chip"><span class="ovr-k">interval</span><span class="ovr-eq">=</span><span class="ovr-v">0.1</span></span><span class="ovr-chip"><span class="ovr-k">face_df.prefered_perimeter</span><span class="ovr-eq">=</span><span class="ovr-v">0.0</span></span>
           </div>
         </div>
         <div class="var-card-actions">
@@ -1318,7 +1318,7 @@ h1.study-title{font-size:1.35em;line-height:1.26;font-weight:700}
     
     <div class="decide-section" style="margin-top:18px">
       <h3 class="overview-label">Conclusion</h3>
-      <div class="conclusion-md" style="background:#f8fafc;padding:12px;border-left:3px solid #94a3b8;border-radius:3px;font-size:0.9em;line-height:1.5" data-edit-kind="study" data-edit-field="conclusion" data-edit-value="T. Rahman&#39;s gradient composite reproduces spatially-graded tissue geometry in the workspace EulerSolver: a linear preferred-perimeter gradient along x yields a strong monotonic cell-perimeter (shape) gradient (corr -0.83) at roughly constant cell area. This is a qualitative mechanism demonstration; coupling the shape gradient to a growth or fate process is a natural next step." data-edit-multiline data-edit-label="Conclusion"><p>T. Rahman's gradient composite reproduces spatially-graded tissue geometry in the workspace EulerSolver: a linear preferred-perimeter gradient along x yields a strong monotonic cell-perimeter (shape) gradient (corr -0.83) at roughly constant cell area. This is a qualitative mechanism demonstration; coupling the shape gradient to a growth or fate process is a natural next step.</p>
+      <div class="conclusion-md" style="background:#f8fafc;padding:12px;border-left:3px solid #94a3b8;border-radius:3px;font-size:0.9em;line-height:1.5" data-edit-kind="study" data-edit-field="conclusion" data-edit-value="T. Rahman&#39;s gradient composite reproduces spatially-graded tissue geometry in the workspace EulerSolver: a linear preferred-perimeter gradient along x yields a strong monotonic cell-perimeter (shape) gradient (corr -0.85) at roughly constant cell area, with the sheet staying physical (shape index ~3.9, clean convex cells). This is a qualitative mechanism demonstration; coupling the shape gradient to a growth or fate process is a natural next step." data-edit-multiline data-edit-label="Conclusion"><p>T. Rahman's gradient composite reproduces spatially-graded tissue geometry in the workspace EulerSolver: a linear preferred-perimeter gradient along x yields a strong monotonic cell-perimeter (shape) gradient (corr -0.85) at roughly constant cell area, with the sheet staying physical (shape index ~3.9, clean convex cells). This is a qualitative mechanism demonstration; coupling the shape gradient to a growth or fate process is a natural next step.</p>
 </div>
     </div>
     
@@ -1339,7 +1339,7 @@ h1.study-title{font-size:1.35em;line-height:1.26;font-weight:700}
       <h3 class="overview-label">Limitations</h3>
       <p class="muted" style="margin:0 0 6px 0;font-size:0.85em">What this study explicitly does NOT validate (prevents overclaim).</p>
       <ul style="margin:0 0 0 18px;padding:0;font-size:0.93em">
-        <li style="margin:2px 0">Pure mechanics with the composite&#39;s hand-set gradient parameters, not fit to a measured morphogen gradient.</li><li style="margin:2px 0">The gradient appears in cell shape (perimeter), not cell area — the area is pinned near 1 by FaceAreaElasticity, so this is a shape-field demonstration.</li><li style="margin:2px 0">A single seed is shown.</li>
+        <li style="margin:2px 0">Pure mechanics with the composite&#39;s hand-set gradient parameters, not fit to a measured morphogen gradient.</li><li style="margin:2px 0">The gradient appears in cell shape (perimeter), not cell area — the area is pinned near 1 by FaceAreaElasticity, so this is a shape-field demonstration.</li><li style="margin:2px 0">A single seed is shown.</li><li style="margin:2px 0">The run zeroes the baseline preferred perimeter to work around an additive-gradient behavior in the engine (vivarium_tyssue.behaviors.apply_gradient adds the gradient to the existing preferred perimeter rather than setting it). The fix belongs in the engine; this study documents and compensates for it so the demonstration is faithful.</li>
       </ul>
     </div>
     
@@ -1428,7 +1428,7 @@ h1.study-title{font-size:1.35em;line-height:1.26;font-weight:700}
 </section>
 
 </main>
-<script>window.__DASH_CONFIG__ = { mode: "snapshot", interactiveUrl: "https://github.com/vivarium-collective/vivarium-tyssue-studies", inputsDownloadBase: "https://github.com/vivarium-collective/vivarium-tyssue-studies/raw/master/workspace", provenance: {"repo_slug": "vivarium-collective/vivarium-tyssue-studies", "repo_url": "https://github.com/vivarium-collective/vivarium-tyssue-studies", "commit": "5cf9ff8bd5c268da225cddbe8f8f56c77499c790", "commit_url": "https://github.com/vivarium-collective/vivarium-tyssue-studies/commit/5cf9ff8bd5c268da225cddbe8f8f56c77499c790", "branch": "master", "lockfile": "uv.lock@01702371adea", "generated_at": "2026-12-15 14:13 UTC"} };</script>
+<script>window.__DASH_CONFIG__ = { mode: "snapshot", interactiveUrl: "https://github.com/vivarium-collective/vivarium-tyssue-studies", inputsDownloadBase: "https://github.com/vivarium-collective/vivarium-tyssue-studies/raw/master/workspace", provenance: {"repo_slug": "vivarium-collective/vivarium-tyssue-studies", "repo_url": "https://github.com/vivarium-collective/vivarium-tyssue-studies", "commit": "01d7ed7570f642856e32d32d72fd9502ac4755d4", "commit_url": "https://github.com/vivarium-collective/vivarium-tyssue-studies/commit/01d7ed7570f642856e32d32d72fd9502ac4755d4", "branch": "master", "lockfile": "uv.lock@53fad057ea01", "generated_at": "2026-12-15 15:59 UTC"} };</script>
 <script>(function(){var SHELL="https://vivaworkbench.org/app/assets/",BAKED="/assets/";var F=["data-source.js", "backend-features.js", "rerun-link.js", "toast.js", "configure-run.js", "perfetto-open.js", "sim-table.js", "loom-embed.js", "composite-card.js", "checklist-select.js", "progress-track.js", "comparison-view.js", "sms-launch.js", "study-detail.js", "study-feedback.js", "inline-edit.js", "capability-dock.js"],base=SHELL;try{var x=new XMLHttpRequest();x.open('HEAD',SHELL+F[0],false);x.send();if(!(x.status>=200&&x.status<400))base=BAKED;}catch(e){base=BAKED;}(function nx(i){if(i>=F.length)return;var s=document.createElement('script');s.src=base+F[i];s.onload=function(){nx(i+1);};s.onerror=function(){if(base!==BAKED){var b=document.createElement('script');b.src=BAKED+F[i];b.onload=function(){nx(i+1);};b.onerror=function(){nx(i+1);};document.head.appendChild(b);}else{nx(i+1);}};document.head.appendChild(s);})(0);})();</script>
 <script>
 window._studyName = "gradient-perimeter";

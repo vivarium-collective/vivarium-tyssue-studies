@@ -5,15 +5,13 @@ created: '2026-12-15'
 status: running
 question: >-
   Do the vertex-model processes that T. Rahman built for tyssue — anisotropic line
-  tension, stochastic (Ornstein–Uhlenbeck) tension, a linear preferred-perimeter
-  gradient, and a scheduled jamming event — reproduce their expected qualitative
-  tissue behaviours when run as process-bigraph composites in the workspace
-  EulerSolver?
+  tension, stochastic (Ornstein–Uhlenbeck) tension, and a scheduled jamming event
+  — reproduce their expected qualitative tissue behaviours when run as
+  process-bigraph composites in the workspace EulerSolver?
 hypothesis: >-
   Each process drives the signature behaviour it was designed for: biased line
   tension deforms the sheet anisotropically; Ornstein–Uhlenbeck fluctuations keep
-  cell shapes in persistent non-equilibrium jitter; a linear preferred-perimeter
-  gradient produces a matching cell-shape gradient; and a scheduled CellJamming ramp
+  cell shapes in persistent non-equilibrium jitter; and a scheduled CellJamming ramp
   moves the sheet toward the rigid regime. (The jamming case is an honest null here:
   with the default weak perimeter elasticity the sheet stays at the fluid–rigid
   boundary and does not cross the threshold.)
@@ -28,15 +26,15 @@ description: >-
 lead: Eran
 executive:
   what_is_this: >-
-    Four short demonstrations that T. Rahman's tyssue processes — anisotropic
-    tension, stochastic tension, a preferred-perimeter gradient, and a scheduled
-    jamming ramp — produce (or, for jamming, do not produce) their expected tissue
-    behaviours as process-bigraph composites.
+    Three short demonstrations that T. Rahman's tyssue processes — anisotropic
+    tension, stochastic tension, and a scheduled jamming ramp — produce (or, for
+    jamming, do not produce) their expected tissue behaviours as process-bigraph
+    composites.
   verdict: >-
-    Three of four demonstrate their intended behaviour (anisotropic elongation,
-    persistent stochastic fluctuation, a graded cell-shape field); the jamming case
-    is an honest null — the sheet stays at the fluid–rigid boundary under the
-    default coupling. Each runs its composite and renders the dynamics as figures.
+    Two of three demonstrate their intended behaviour (anisotropic elongation,
+    persistent stochastic fluctuation); the jamming case is an honest null — the
+    sheet stays at the fluid–rigid boundary under the default coupling. Each runs
+    its composite and renders the dynamics as figures.
   verdict_status: in-progress
   decisions_needed:
   - Whether to calibrate any of these demonstrations against measured tissue, or keep them as qualitative mechanism showcases.
@@ -48,5 +46,4 @@ executive:
 studies:
 - anisotropic-tension
 - stochastic-tension
-- gradient-perimeter
 - jamming-transition

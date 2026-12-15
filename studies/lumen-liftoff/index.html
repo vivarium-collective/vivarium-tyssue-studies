@@ -108,18 +108,6 @@ window._toggleStudyQuestion = function (ev) {
 
 
 
-<div class="composite-lint-banner" role="alert"
-     style="margin:8px 0 14px 0;padding:10px 14px;background:#fffbeb;border:1px solid #f59e0b;border-left-width:5px;border-radius:6px;color:#92400e;font-size:0.9em">
-  
-  <div>⚠ composite not found in registry: <code>vivarium_tyssue.composites.monolayer_liftoff</code></div>
-  
-  <div style="margin-top:4px;font-size:0.86em;color:#a16207">
-    This study references a composite that doesn't resolve — it may not declare a
-    real, registered composite. Add a <code>.composite.yaml</code> and register it
-    in <code>core.py</code>, or fix the ref.
-  </div>
-</div>
-
 
 <script>
 // Collapse the sticky header to a single-line (cut-off) title when scrolled — the
@@ -1559,10 +1547,10 @@ cites:   ["martin2014", "lecuit2007"]</pre>
         
       </span>
       
-      <span class="status-step  gate-status-passed-with-conditions gate-current">
+      <span class="status-step set gate-status-passed">
         <span class="dot"></span>3 · Evidence
         <span class="step-val">evaluated</span>
-        <span class="gate-current-tag">you are here</span>
+        
       </span>
       
       <span class="status-step set gate-status-passed">
@@ -1571,10 +1559,10 @@ cites:   ["martin2014", "lecuit2007"]</pre>
         
       </span>
       
-      <span class="status-step  gate-status-not-assessed">
+      <span class="status-step  gate-status-not-assessed gate-current">
         <span class="dot"></span>5 · Decision
         
-        
+        <span class="gate-current-tag">you are here</span>
       </span>
       
       <span class="status-step  gate-status-not-assessed">
@@ -1890,7 +1878,7 @@ cites:   ["martin2014", "lecuit2007"]</pre>
 </section>
 
 </main>
-<script>window.__DASH_CONFIG__ = { mode: "snapshot", interactiveUrl: "https://github.com/vivarium-collective/vivarium-tyssue-studies", inputsDownloadBase: "https://github.com/vivarium-collective/vivarium-tyssue-studies/raw/master/workspace", provenance: {"repo_slug": "vivarium-collective/vivarium-tyssue-studies", "repo_url": "https://github.com/vivarium-collective/vivarium-tyssue-studies", "commit": "15ee2a2bdb7b245846356d49711015ddb19cb986", "commit_url": "https://github.com/vivarium-collective/vivarium-tyssue-studies/commit/15ee2a2bdb7b245846356d49711015ddb19cb986", "branch": "master", "lockfile": "uv.lock@67ebf54dc42a", "generated_at": "2026-12-14 17:57 UTC"} };</script>
+<script>window.__DASH_CONFIG__ = { mode: "snapshot", interactiveUrl: "https://github.com/vivarium-collective/vivarium-tyssue-studies", inputsDownloadBase: "https://github.com/vivarium-collective/vivarium-tyssue-studies/raw/master/workspace", provenance: {"repo_slug": "vivarium-collective/vivarium-tyssue-studies", "repo_url": "https://github.com/vivarium-collective/vivarium-tyssue-studies", "commit": "e4a66943d2d83afeef39db89a9acb25408e5eb94", "commit_url": "https://github.com/vivarium-collective/vivarium-tyssue-studies/commit/e4a66943d2d83afeef39db89a9acb25408e5eb94", "branch": "master", "lockfile": "uv.lock@0160be38925f", "generated_at": "2026-12-15 13:26 UTC"} };</script>
 <script>(function(){var SHELL="https://vivaworkbench.org/app/assets/",BAKED="/assets/";var F=["data-source.js", "backend-features.js", "rerun-link.js", "toast.js", "configure-run.js", "perfetto-open.js", "sim-table.js", "loom-embed.js", "composite-card.js", "checklist-select.js", "progress-track.js", "comparison-view.js", "sms-launch.js", "study-detail.js", "study-feedback.js", "inline-edit.js", "capability-dock.js"],base=SHELL;try{var x=new XMLHttpRequest();x.open('HEAD',SHELL+F[0],false);x.send();if(!(x.status>=200&&x.status<400))base=BAKED;}catch(e){base=BAKED;}(function nx(i){if(i>=F.length)return;var s=document.createElement('script');s.src=base+F[i];s.onload=function(){nx(i+1);};s.onerror=function(){if(base!==BAKED){var b=document.createElement('script');b.src=BAKED+F[i];b.onload=function(){nx(i+1);};b.onerror=function(){nx(i+1);};document.head.appendChild(b);}else{nx(i+1);}};document.head.appendChild(s);})(0);})();</script>
 <script>
 window._studyName = "lumen-liftoff";

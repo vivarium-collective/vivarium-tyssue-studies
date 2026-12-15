@@ -1,0 +1,156 @@
+schema_version: 3
+name: anisotropic-tension
+title: Anisotropic line tension drives oriented sheet elongation
+created: '2026-12-15'
+status: in-progress
+phase: Simulate
+design_status: approved
+implementation_status: complete
+simulation_status: ran
+evaluation_status: evaluated
+question: >-
+  Does an AnisotropicTension process that biases line tension along one axis of a
+  flat tyssue sheet drive oriented (anisotropic) tissue deformation — elongation
+  along the low-tension direction — purely mechanically?
+objective: >-
+  Run T. Rahman's anisotropic composite (a flat square sheet with an
+  AnisotropicTension step that sets different line tensions along x and y) and show,
+  with top-view sheet animations and snapshots, that the tissue deforms
+  anisotropically rather than relaxing isotropically.
+hypothesis: >-
+  With line tension biased along y (tension_values [0.0, 0.2] on axes [x, y]), the
+  sheet deforms anisotropically rather than relaxing isotropically — its aspect
+  ratio changes markedly (it elongates along one axis and narrows along the other)
+  instead of staying square.
+study_card:
+  purpose: >-
+    Demonstrate that directional line tension produces oriented tissue deformation
+    in the workspace EulerSolver — the mechanical ingredient behind processes like
+    convergent extension.
+  background: >-
+    In a vertex model, line tension shapes cell–cell edges. Making tension
+    anisotropic (axis-dependent) breaks the symmetry of relaxation, so the tissue
+    deforms with a preferred orientation rather than uniformly. The
+    AnisotropicTension process applies this bias by axis.
+  verdict: demonstrated
+  key_metrics:
+  - label: tissue deformation
+    value: 'near-square -> oriented (x/y aspect 1.22 -> 0.66; elongates along y)'
+    status: pass
+description: >-
+  A flat test_square sheet is integrated under LineTension + FaceAreaElasticity +
+  PerimeterElasticity by the EulerSolver, with an AnisotropicTension step that sets
+  line tension to 0.0 along x and 0.2 along y (axes [x, y], tension_values
+  [0.0, 0.2]). Topology may rearrange (auto_reconnect=true). Parameters are taken
+  from T. Rahman's experiment; this is a qualitative mechanics demonstration, not a
+  calibrated model.
+baseline:
+- name: anisotropic
+  composite: vivarium_tyssue.composites.anisotropic
+  description: Flat sheet with axis-biased line tension (y > x).
+conditions:
+  baseline:
+    composite: vivarium_tyssue.composites.anisotropic
+    params:
+      interval: 0.1
+  model_settings: []
+variants:
+- name: reference
+  description: >-
+    Canonical 150-step run (interval 0.1) with the composite's default
+    tension_values [0.0, 0.2].
+  params:
+    interval: 0.1
+visualizations:
+- name: Oriented elongation (top view)
+  address: local:TissueSheetGif
+  config:
+    title: Oriented elongation — sheet top view (x-y)
+    coords: [x, y]
+    num_frames: 40
+    sources: [anisotropic]
+    caption: >-
+      The sheet viewed from above (x-y). With line tension biased along y the tissue
+      deforms anisotropically — it elongates along y and narrows along x (x/y aspect
+      ratio 1.22 -> 0.66) rather than relaxing isotropically: oriented deformation
+      driven by directional tension.
+- name: Elongation snapshots (top view)
+  address: local:TissueSheetSnapshots
+  config:
+    title: Elongation snapshots (x-y)
+    coords: [x, y]
+    n_panels: 6
+    sources: [anisotropic]
+    caption: >-
+      Six x-y stills across the run; the initially near-isotropic sheet develops an
+      oriented, elongated cell pattern under the axis-biased tension.
+limitations:
+- Pure mechanics with the composite's hand-set parameters (from the source experiment), not fit to any measured tissue — the magnitude of elongation is illustrative, not quantitative.
+- No true cell intercalation / convergent-extension T1 cascade is imposed; this is oriented deformation from directional tension, a simpler mechanism.
+findings:
+- id: F1
+  kind: computational
+  status: confirms
+  statement: >-
+    Axis-biased line tension drives oriented (anisotropic) deformation of a flat
+    tyssue sheet.
+  summary: >-
+    With line tension 0.2 along y and 0.0 along x, the sheet deforms anisotropically
+    — its x/y aspect ratio changes from 1.22 to 0.66 over 150 steps (elongating
+    along y, narrowing along x) — rather than relaxing isotropically.
+  explanation: >-
+    The axis-biased tension breaks the symmetry of relaxation, so the sheet settles
+    into an oriented, elongated configuration instead of a square one.
+  evidence: {observed: 'x/y aspect ratio 1.22 -> 0.66', units: dimensionless}
+  provenance:
+    run_ids: [anisotropic__anisotropic]
+    composite: vivarium_tyssue.composites.anisotropic
+conclusion: >-
+  T. Rahman's anisotropic-tension composite reproduces oriented tissue deformation
+  in the workspace EulerSolver: axis-biased line tension elongates the sheet along
+  one axis (here y) and narrows it along the other (x/y aspect 1.22 -> 0.66). This
+  is a qualitative mechanism demonstration;
+  calibrating the anisotropy and adding an intercalation cascade are natural next
+  steps.
+discovery_implications:
+  next_steps:
+  - Sweep the tension anisotropy ratio to map the elongation response.
+  - Add a true T1-intercalation process to turn oriented tension into genuine convergent extension.
+  uncertainties:
+  - Whether the oriented deformation saturates or continues under sustained bias.
+runs:
+- name: vivarium_tyssue.composites.anisotropic__1797342527__28b463
+  status: completed
+  timestamp: 1797342545.6598191
+  emitter:
+    kind: unknown
+  env_id: e53573cb2ca23307
+  variant: anisotropic
+  params: '{}'
+  computed_outcomes:
+    _grader:
+      version: 3-freshness
+      graded_at: '2026-12-15T13:49:08.608069+00:00'
+      inputs_hash: c789a08434cb0deb
+      store: resolved
+  provenance:
+    params:
+      n_steps:
+        value: 150
+        source: resolved
+    params_captured_at: '2026-12-15'
+    params_source: dashboard-runner
+simulation_set:
+- name: anisotropic-tension-baseline
+  kind: single
+  base_model: vivarium_tyssue.composites.anisotropic
+  is_baseline: true
+  status: ran
+  params:
+    interval: 0.1
+pipeline_gate:
+  gate_evaluator:
+    result: not_started
+    blocked_by: []
+    evaluated_by: code
+    diverges_from_authored: false

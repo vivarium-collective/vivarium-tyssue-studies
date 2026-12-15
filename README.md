@@ -38,7 +38,18 @@ is installed as a pinned dependency here.
 Open the workspace in the dashboard:
 
 ```bash
-uv run vivarium-workbench serve --workspace .
+uv run --extra sim vivarium-workbench serve --workspace .
+```
+
+`--extra sim` installs `tyssue` (the vivarium-collective fork). The workbench builds each
+composite's document on this machine, so without it a run is refused with
+`No module named 'tyssue'`.
+
+To send the runs to [compose-api](https://compose.cam.uchc.edu) (the cluster) instead of
+running them on this machine, add the backend; see [docs/compose-api.md](docs/compose-api.md):
+
+```bash
+uv run --extra sim vivarium-workbench serve --workspace . --backend-base-url https://compose.cam.uchc.edu
 ```
 
 The engine is pinned in `pyproject.toml`; bump the `vivarium-tyssue` ref (and each

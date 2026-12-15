@@ -19,6 +19,10 @@ Usage:
 e.g.
   python scripts/run_tissue_sim.py anisotropic-tension anisotropic \
       vivarium_tyssue.composites.anisotropic 150 0.1
+
+An optional committed ``workspace/studies/<study>/run_overrides.json`` patches
+the composite's Tyssue parameters before building (see ``_apply_run_overrides``)
+— the file-based analogue of the engine tests' run-time parameter sets.
 """
 from __future__ import annotations
 
@@ -59,6 +63,35 @@ def _spec_path(composite_id: str) -> Path:
     return p
 
 
+def _apply_run_overrides(spec: dict, study: str) -> dict:
+    """Apply a committed, per-study ``run_overrides.json`` to the composite's
+    Tyssue parameters before building — the file-based analogue of the engine
+    tests' run-time parameter sets (e.g. run_test_gradient setting migration).
+
+    Shape: ``{"face_df": {"prefered_perimeter": 0.0}, "edge_df": {...}}`` —
+    each df's keys replace entries under
+    ``state.Tyssue.config.parameters.<df>``. Recorded in runs_meta.params_json
+    for provenance. Absent file → no change.
+    """
+    ov_path = ROOT / "workspace" / "studies" / study / "run_overrides.json"
+    if not ov_path.exists():
+        return {}
+    overrides = json.loads(ov_path.read_text())
+    params = (((spec.get("state") or {}).get("Tyssue") or {})
+              .get("config", {}).get("parameters"))
+    if params is None:
+        raise SystemExit(f"run_overrides.json present but spec has no Tyssue.config.parameters: {ov_path}")
+    applied = {}
+    for df_name, kv in overrides.items():
+        if df_name.startswith("_") or not isinstance(kv, dict):
+            continue  # skip `_comment` and other annotations
+        params.setdefault(df_name, {})
+        for key, val in kv.items():
+            params[df_name][key] = val
+        applied[df_name] = kv
+    return applied
+
+
 def run(study: str, sim_name: str, composite_id: str, steps: int,
         interval: float = 0.1, max_frames: int = 40, seed: int = 0) -> None:
     from discovery_engine.composite_spec import load_spec, build_composite_from_spec
@@ -67,6 +100,7 @@ def run(study: str, sim_name: str, composite_id: str, steps: int,
     np.random.seed(seed)
     core = build_core()
     spec = load_spec(_spec_path(composite_id))
+    run_overrides = _apply_run_overrides(spec, study)
     comp = build_composite_from_spec(spec, overrides={"interval": interval}, core=core)
 
     def eptm():
@@ -96,7 +130,8 @@ def run(study: str, sim_name: str, composite_id: str, steps: int,
     conn.execute(
         "INSERT INTO runs_meta (run_id, spec_id, label, params_json, started_at, n_steps, status, sim_name)"
         " VALUES (?,?,?,?,?,?,?,?)",
-        (run_id, spec_id, sim_name, json.dumps({"interval": interval, "steps": steps}),
+        (run_id, spec_id, sim_name,
+         json.dumps({"interval": interval, "steps": steps, "run_overrides": run_overrides}),
          t0, steps, "running", sim_name),
     )
     conn.execute(

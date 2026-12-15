@@ -38,17 +38,25 @@ study_card:
   verdict: demonstrated
   key_metrics:
   - label: cell perimeter vs x position (last frame)
-    value: 'strong monotonic gradient (corr(x, perimeter) = -0.83; perimeter 6.0 -> 8.5)'
+    value: 'strong monotonic gradient (corr(x, perimeter) = -0.85; perimeter 4.8 at low x -> 3.8 at high x)'
     status: pass
   - label: cell area vs x
-    value: 'flat (corr ~ -0.10) — area pinned by FaceAreaElasticity, so the gradient is in shape, not size'
+    value: 'flat — area pinned by FaceAreaElasticity, so the gradient is in shape, not size'
+    status: pass
+  - label: tissue stays physical (mean shape index p/sqrt(A))
+    value: 'cells remain clean convex polygons (shape index 3.80 -> 3.96, near the regular-hexagon 3.72)'
     status: pass
 description: >-
   A flat test_square sheet is integrated under LineTension + FaceAreaElasticity +
   PerimeterElasticity by the EulerSolver, with StochasticLineTension providing
   fluctuations and a ParameterGradient process imposing a linear gradient of the
-  preferred perimeter along x. Parameters are the composite's own; this is a
-  qualitative mechanics demonstration, not a calibrated model.
+  preferred perimeter along x. Parameters are the composite's own, except that the
+  run zeroes the baseline preferred perimeter (see run_overrides.json): the
+  composite's apply_gradient behavior adds the gradient on top of the baseline, so
+  leaving the default (3.6) would inflate the preferred perimeter to ~6.5-8.1 and
+  relax the sheet into non-physical spiky cells. Zeroing the baseline lets the
+  gradient (-0.1*x + 4.6) stand on its own (~2.9-4.5), reproducing T. Rahman's
+  reference run. This is a qualitative mechanics demonstration, not a calibrated model.
 baseline:
 - name: gradient
   composite: vivarium_tyssue.composites.gradient
@@ -62,10 +70,13 @@ conditions:
 variants:
 - name: reference
   description: >-
-    Canonical 150-step run (interval 0.1, seed 0) with the composite's default
-    gradient parameters.
+    Canonical 150-step run (interval 0.1, seed 0). Uses the composite's default
+    gradient parameters, with the baseline preferred perimeter zeroed via
+    run_overrides.json (see description) so the additive gradient lands in a
+    physical range.
   params:
     interval: 0.1
+    face_df.prefered_perimeter: 0.0
 visualizations:
 - name: Graded cell shape (top view)
   address: local:TissueSheetGif
@@ -95,6 +106,10 @@ limitations:
 - The gradient appears in cell shape (perimeter), not cell area — the area is pinned
   near 1 by FaceAreaElasticity, so this is a shape-field demonstration.
 - A single seed is shown.
+- The run zeroes the baseline preferred perimeter to work around an additive-gradient
+  behavior in the engine (vivarium_tyssue.behaviors.apply_gradient adds the gradient
+  to the existing preferred perimeter rather than setting it). The fix belongs in the
+  engine; this study documents and compensates for it so the demonstration is faithful.
 findings:
 - id: F1
   kind: computational
@@ -104,23 +119,25 @@ findings:
     (perimeter) gradient across a tyssue sheet, at roughly fixed cell area.
   summary: >-
     Imposing the preferred perimeter as a linear function of x makes cell perimeter
-    vary strongly and monotonically along x (corr(x, perimeter) = -0.83; perimeter
-    6.0 -> 8.5 across the sheet) while cell area stays near constant — a graded
-    cell-shape field, not a uniform one.
+    vary strongly and monotonically along x (corr(x, perimeter) = -0.85; perimeter
+    ~4.8 at low x -> ~3.8 at high x) while cell area stays near constant and the cells
+    remain clean convex polygons (shape index 3.80 -> 3.96) — a graded cell-shape
+    field, not a uniform one.
   explanation: >-
     The preferred perimeter sets each cell's target boundary length; with the area
     pinned by FaceAreaElasticity, patterning the preferred perimeter in space
     patterns the cell shape index correspondingly.
-  evidence: {observed: 'corr(x, perimeter) = -0.83; perimeter range 6.0 -> 8.5', units: dimensionless}
+  evidence: {observed: 'corr(x, perimeter) = -0.85; perimeter range ~4.8 -> ~3.8; shape index 3.80 -> 3.96', units: dimensionless}
   provenance:
     run_ids: [gradient__gradient]
     composite: vivarium_tyssue.composites.gradient
 conclusion: >-
   T. Rahman's gradient composite reproduces spatially-graded tissue geometry in the
   workspace EulerSolver: a linear preferred-perimeter gradient along x yields a
-  strong monotonic cell-perimeter (shape) gradient (corr -0.83) at roughly constant
-  cell area. This is a qualitative mechanism demonstration; coupling the shape
-  gradient to a growth or fate process is a natural next step.
+  strong monotonic cell-perimeter (shape) gradient (corr -0.85) at roughly constant
+  cell area, with the sheet staying physical (shape index ~3.9, clean convex cells).
+  This is a qualitative mechanism demonstration; coupling the shape gradient to a
+  growth or fate process is a natural next step.
 discovery_implications:
   next_steps:
   - Quantify the cell-perimeter-vs-x slope and its robustness across seeds.

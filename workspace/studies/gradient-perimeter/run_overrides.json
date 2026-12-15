@@ -1,0 +1,6 @@
+{
+  "_comment": "Zero the baseline prefered_perimeter so the ParameterGradient step's gradient (-0.1*x + 4.6) lands on its own, giving a modest preferred-perimeter field (~2.9-4.5) and clean convex cells. The gradient is applied ADDITIVELY on top of the baseline by vivarium_tyssue.behaviors.apply_gradient, so leaving the composite default (3.6) inflates preferred perimeter to ~6.5-8.1 and the sheet relaxes into spiky, non-convex cells. Matches T. Rahman's reference run (tests/test_gradient.gif stays clean to t=400).",
+  "face_df": {
+    "prefered_perimeter": 0.0
+  }
+}

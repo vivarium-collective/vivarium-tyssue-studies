@@ -125,15 +125,18 @@ override-dependencies = [
 # should in principle override viva-biomodels' path source, but override-dependencies
 # above is the primary fix; this is belt-and-suspenders.
 [tool.uv.sources]
-# The vertex-model engine, imported from GitHub at the viva-era release 0.1.1
-# (viva-* dependency names, compatible with this repo's [tool.uv.sources]). 0.1.1
-# ships monolayer_liftoff + all the experiment composites (anisotropic, jamming,
+# The vertex-model engine, imported from GitHub at release 0.1.2
+# (viva-* dependency names, compatible with this repo's [tool.uv.sources]). 0.1.2
+# adds event-based SBML cell-cycle phases (phase_order, d_ rates,
+# initial_growth_time) and Gillespie butyrate regulation (regulation_args), which
+# sbml_cell_cycle and butyrate_dysregulation need. Like 0.1.1 it ships
+# monolayer_liftoff + all the experiment composites (anisotropic, jamming,
 # gradient, stochastic, gillespie, regulation, …). NOTE: it does NOT ship
 # tumor.composite.yaml — that composite was built pre-rebrand and only exists on
 # the engine's pbg-* feature branches, which are dependency-incompatible with the
 # viva-* ecosystem. Migrating the tumor studies needs tumor.composite.yaml landed
-# on the engine's viva-era master + a 0.1.2 release; tracked as a follow-up.
-vivarium-tyssue = { git = "https://github.com/vivarium-collective/vivarium-tyssue.git", tag = "0.1.1" }
+# on the engine's viva-era master + a later release; tracked as a follow-up.
+vivarium-tyssue = { git = "https://github.com/vivarium-collective/vivarium-tyssue.git", tag = "0.1.2" }
 # The pandas-3-compatible tyssue fork (adds VesselGeometry/model_factory_* and
 # patches get_opposite so cell_division/remove_face work under read-only pandas-3
 # arrays). Required for real topology ops (divisions/extrusions).

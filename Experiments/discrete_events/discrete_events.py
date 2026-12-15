@@ -17,6 +17,10 @@ Three scenarios exercising the discrete-event processes:
     ``outputs/gillespie/stable_eptm.hf5``), so the second run begins where the
     cell-type populations have already plateaued instead of from the uniform
     initial mesh.
+  * **gillespie_wnt_butyrate** — the ``gillespie`` crypt plus a butyrate gradient
+    running opposite to Wnt (1 mM at the base to 5 mM at the top; Darrigade et al.
+    2022, J. Math. Biol. 84:7, the complete model with Table 11 rates). Butyrate
+    inhibits stem-cell division and promotes progenitor differentiation.
 
 This script **only runs the simulations and archives their data**: each scenario's
 full-resolution (crypt: capped, see ``GILL_ARCHIVE_FRAMES``) ``History`` to a
@@ -35,9 +39,10 @@ Run from the repo's ``vivarium-tyssue`` conda env:
 
     conda activate vivarium-tyssue
     cd Experiments/discrete_events
-    python discrete_events.py            # runs all four, in order
+    python discrete_events.py            # runs all five, in order
     python discrete_events.py divisions  # or a single scenario:
-                                         #   divisions|deaths|gillespie|gillespie_restart
+                                         #   divisions|deaths|gillespie|gillespie_restart|
+                                         #   gillespie_wnt_butyrate
 """
 from __future__ import annotations
 
@@ -403,11 +408,23 @@ def build_deaths_spec(dataset_path: Path) -> dict:
     return spec
 
 
-def build_gillespie_spec(dataset_path: Path) -> dict:
+def build_gillespie_spec(dataset_path: Path, butyrate: bool = False) -> dict:
+    """``butyrate=True`` adds the Darrigade et al. 2022 butyrate regulation (on top
+    of Wnt) and its Table 11 maximal rates."""
     from vivarium_tyssue.models.crypt_gillespie.crypt_params import cell_types
     from vivarium_tyssue.models.crypt_gillespie.jump_rates import (
         rates_max, K, k, regulations, regulation_loc,
+        butyrate_regulations, butyrate_rates_max,
     )
+
+    regulations = copy.deepcopy(regulations)
+    rates_max = copy.deepcopy(rates_max)
+    if butyrate:
+        for ct, jumps in butyrate_regulations.items():
+            for jump, sign in jumps.items():
+                regulations[ct].setdefault(jump, {})["butyrate"] = sign
+        for ct, overrides in butyrate_rates_max.items():
+            rates_max[ct].update(overrides)
 
     spec = _solver_node(crypt_config(dataset_path), GILL_SOLVER_DT)
     spec["Gillespie"] = {
@@ -624,7 +641,8 @@ def run_deaths(core):
     print(f"[deaths] archived {n_frames} frames -> {out / 'history.hf5'}", flush=True)
 
 
-def _run_crypt(core, tag: str, dataset: Path, tf: float, checkpoint: bool):
+def _run_crypt(core, tag: str, dataset: Path, tf: float, checkpoint: bool,
+               **spec_kwargs):
     """Run the Gillespie crypt from ``dataset`` and archive it under
     ``outputs/<tag>/``. Shared by the ``gillespie`` and ``gillespie_restart``
     scenarios, which differ only in their starting mesh."""
@@ -633,7 +651,7 @@ def _run_crypt(core, tag: str, dataset: Path, tf: float, checkpoint: bool):
     print(f"[{tag}] crypt from {dataset.name}, tf={tf} solver dt={GILL_SOLVER_DT} "
           f"(recording every {GILL_RECORD_EVERY} steps) ...", flush=True)
     history, events, eptm = run(
-        core, build_gillespie_spec(dataset), tf,
+        core, build_gillespie_spec(dataset, **spec_kwargs), tf,
         capture_behaviors=True, record_every=GILL_RECORD_EVERY,
     )
     print(f"[{tag}] captured {len(events)} events", flush=True)
@@ -671,11 +689,18 @@ def run_gillespie_restart(core):
     _run_crypt(core, "gillespie_restart", mesh, GILL_RESTART_TF, checkpoint=True)
 
 
+def run_gillespie_wnt_butyrate(core):
+    """Wnt and butyrate together — Darrigade et al. 2022's complete model."""
+    _run_crypt(core, "gillespie_wnt_butyrate", ensure_dataset(CRYPT_DATASET), GILL_TF,
+               checkpoint=False, butyrate=True)
+
+
 SCENARIOS = {
     "divisions": run_divisions,
     "deaths": run_deaths,
     "gillespie": run_gillespie,
     "gillespie_restart": run_gillespie_restart,
+    "gillespie_wnt_butyrate": run_gillespie_wnt_butyrate,
 }
 
 

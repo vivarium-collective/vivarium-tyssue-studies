@@ -55,6 +55,22 @@ Four discrete-event scenarios exercising the rate-based `CellDivisions` /
   (`pc` 90–111 over the whole run), so one checkpoint is enough for a stationary
   start.
 
+- **gillespie_wnt_butyrate** — the `gillespie` crypt plus butyrate regulation from
+  Darrigade et al. 2022 (*J. Math. Biol.* 84:7, Tables 1 and 11; the paper's
+  complete model). The gradient is prescribed and linear, opposite to Wnt: 1 mM at
+  the base to 5 mM at the top.
+  - Butyrate inhibits stem-cell division (K = 2, κ = 5 mM) and promotes progenitor
+    → enterocyte/goblet differentiation (K = 1.5, κ = 5 mM), using the same `reg_pol`
+    smoothstep as Wnt.
+  - It uses Table 11's `pc→ent` maximal rate of 0.25.
+  - A butyrate-only variant (every Wnt term dropped) was tried and abandoned. Wnt
+    is also what confines extrusion to the top, so without it ent/gc extrude
+    everywhere: 60% of the tissue was extruding by t ≈ 7.5 and the mesh degenerated.
+  - The parameters live in `vivarium_tyssue/models/crypt_gillespie/jump_rates.py`.
+  - The notebook's *Wnt vs butyrate* section compares it against a current-code
+    rerun of `gillespie` archived as `gillespie_control`. Its figures go to
+    `outputs/butyrate_comparison/`.
+
 `CellDivisions` is the renamed, rate-based successor of the old `TestRegulations`
 process; `CellDeaths` is its death counterpart. Both live in
 `vivarium_tyssue/processes/regulations.py`.

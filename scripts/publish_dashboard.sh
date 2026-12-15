@@ -35,6 +35,15 @@ args=(--workspace "$WS_ROOT" --out "$OUT")
 [ -n "$BASE_PATH" ] && args+=(--base-path "$BASE_PATH")
 [ -n "$INTERACTIVE_URL" ] && args+=(--interactive-url "$INTERACTIVE_URL")
 
+# Frozen (import-free) publish: when a committed snapshot exists under
+# reports/frozen/, publish from it instead of discovering live. This is what lets
+# CI (which installs only [dev], has no runs.db, and does not check out the
+# vivarium-tyssue engine) still resolve this workspace's composites and render its
+# figures — the snapshot is produced locally with `vivarium-workbench freeze`
+# (engine checked out under external/vivarium-tyssue) and committed. No snapshot →
+# the normal live build runs, so this stays a no-op for workspaces that don't freeze.
+[ -f "$WS_ROOT/reports/frozen/manifest.json" ] && args+=(--frozen)
+
 # The workspace's own package must be importable for build_core() registration.
 PYTHONPATH="$WS_ROOT${PYTHONPATH:+:$PYTHONPATH}" \
   vivarium-workbench-publish "${args[@]}"

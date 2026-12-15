@@ -23,8 +23,13 @@ workspace/studies/*/runs.db-shm
 workspace/studies/*/runs.db-wal
 workspace/studies/*/sims/
 
-# Generated viz HTML (regenerate via scripts/render_study_viz.py)
-workspace/studies/*/viz/
+# Generated viz HTML. The rendered *.html IS tracked so the frozen (import-free)
+# publish — which runs in CI without runs.db or the engine env — can embed the
+# figures; the heavier non-html viz artifacts stay ignored. Regenerate the html
+# via scripts/render_study_viz.py (needs runs.db + the engine installed locally).
+workspace/studies/*/viz/*
+!workspace/studies/*/viz/
+!workspace/studies/*/viz/*.html
 
 # Cached reproduction notebooks: the .ipynb/.py are committed (ready-to-run from
 # a fresh clone, RERUN=True regenerates results); the heavy siblings are not.
@@ -45,6 +50,13 @@ Notebooks/histories/
 # Claude Code agent worktrees (machine-local, large)
 .claude/worktrees/
 
+# Engine checkout used ONLY as a local build-time input to `vivarium-workbench
+# freeze` (federated into reports/frozen/). Not needed at publish time (the frozen
+# snapshot is self-contained) nor in CI. Re-create with:
+#   git -C ../vivarium-tyssue worktree add --detach external/vivarium-tyssue 0.1.1
+# then add a minimal workspace.yaml (name + package_path: vivarium_tyssue).
+external/
+
 # Large generated Notebook artifacts — regenerate per run, never track
 Notebooks/*.hf5
 Notebooks/*.gif
@@ -57,3 +69,10 @@ Experiments/t3_incorporation/
 Experiments/*/outputs/_*/
 *.bak
 *.orig
+
+# Publish/freeze caches (regenerated); only reports/frozen/ is the committed snapshot
+reports/composite-resolve/
+reports/composite-state/
+reports/published/
+# Local uv lock (CI runs `uv sync`, which creates its own)
+uv.lock

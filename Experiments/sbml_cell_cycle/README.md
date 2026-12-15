@@ -9,10 +9,12 @@ A demonstration of two things:
    `(n_species, n_cells)` array operation.
 2. **A subcellular model running in every cell.** The `SBMLCellCycle` process
    (`vivarium_tyssue/processes/cell_cycle.py`) gives each face its own copy of the
-   model. Each cell reads its phase from its own cyclins, with rules calibrated so
-   the phases last as long as in real human cells (G1/S/G2/M = 11/8/4/1 h of a
-   24 h cycle). It grows through interphase, holds its size in M and divides at
-   mitotic exit. A daughter inherits her mother's molecular state.
+   model. Each cell moves through G1 → S → G2 → M at molecular events of its own
+   Cdk network: the cyclin E peak, E2F switching off, the cyclin B peak, and
+   cyclin B falling back to half its peak (Gérard & Goldbeter 2009). Phase lengths
+   are what the model produces, not targets. A cell grows through interphase,
+   holds its size in M and divides at the end of M. A daughter inherits her
+   mother's molecular state.
 
 The full write-up, with single-cell analysis and figures, is in
 `sbml_cell_cycle_analysis.ipynb`.
@@ -80,51 +82,72 @@ the growth factor $GF$.
     `input_functions` / `input_args`).
   - It's unused here. The model's late commitment (below) makes such couplings lag
     by one to two division rounds.
-- **Model → mesh: phases decide growth and division.** Every step each cell's phase
-  is read from its own state by ordered rules (`phases` in the process config; first
-  match wins, else G1). They are calibrated so that each phase gets its measured
-  share of the cycle:
+- **Model → mesh: phases decide growth and division.** Each cell moves through
+  G1 → S → G2 → M → G1 (`phase_order`). Each rule in `phases` is the **entry
+  event** of its phase: a cell stays in a phase until the next phase's event
+  fires. So phases never skip or go backwards, and each transition happens once
+  per cycle. Rules can test a species or its current rate of change (`d_<species>`,
+  from the model's own right-hand side).
 
-  | phase | rule | share: target | share: 300 noisy cells | the cell |
-  |---|---|---|---|---|
-  | M | Cdc20 > 1.4, cyclin A < 0.5, 0.1 < cyclin B < 0.69 | 4.2% (1 h) | 4.0 ± 1.1% | holds its size; divides on leaving M |
-  | G2 | cyclin A < 1.47, cyclin B > 0.69 | 16.7% (4 h) | 16.4 ± 4.3% | grows |
-  | S | cyclin B > 0.93 | 33.3% (8 h) | 33.7 ± 6.8% | grows |
-  | G1 | otherwise | 45.8% (11 h) | 45.9 ± 3.9% | grows |
+  | phase entered | rule | event in the model | grounding |
+  |---|---|---|---|
+  | S | E2F > 1.5 and cyclin E falling | cyclin E/Cdk2 peaks while E2F is on: cyclin A-driven degradation of cyclin E overtakes its synthesis | the cyclin E/Cdk2 peak "is associated with the G1/S transition" (Gérard & Goldbeter 2009) |
+  | G2 | E2F < 1.5 | cyclin A/Cdk2 switches E2F off | end of E2F-driven transcription; cyclin A–Cdk2 phosphorylates E2F1/DP1 to shut it off (Krek et al. 1994, *Cell* 78:161; 1995, *Cell* 83:1149) |
+  | M | cyclin B falling and > 1.5 | cyclin B/Cdk1 peaks: APC/C-Cdc20 destruction overtakes synthesis | "the peak in cyclin B/Cdk1 brings about the G2/M transition" (2009) |
+  | G1 | cyclin B < 1.5 | cyclin B/Cdk1 falls to half its peak; the cell divides | "the midpoint of the decrease in the preceding peak in Cdk1" is "the end of the preceding cell cycle" (2009, Fig. 3) |
 
-  - **Where the targets come from.** A typical rapidly proliferating human cell
-    with a 24 h cycle spends ~11 h in G1, ~8 h in S, ~4 h in G2 and ~1 h in M
-    (Cooper, *The Cell: A Molecular Approach*, 2nd ed. 2000,
-    [NCBI Bookshelf NBK9876](https://www.ncbi.nlm.nih.gov/books/NBK9876/); Cooper &
-    Hausman, 4th ed. 2007, p. 650;
-    [BioNumbers 112260](https://bionumbers.hms.harvard.edu/bionumber.aspx?id=112260)).
-    The model's own period, 23.6 h, is close to that cycle.
-  - **What is literature-based and what is fitted.**
-    - The order follows the biology: cyclin E/Cdk2 at G1/S, cyclin A/Cdk2 through S
-      and G2, cyclin B/Cdk1 at G2/M, and APC/C-Cdc20 destroying cyclin A and then
-      cyclin B in mitosis (Gérard & Goldbeter 2011, 2012).
-    - **M** has a literature reading: Cdc20 active (above the midpoint of its
-      0.47–2.36 range), cyclin A already destroyed (it is degraded from
-      prometaphase; den Elzen & Pines 2001, *JCB* 153:121), and cyclin B being
-      destroyed (from metaphase; Clute & Pines 1999, *Nat Cell Biol* 1:82). Mitosis
-      ends when cyclin B is gone (< 0.1). The 0.69 cut-off is fitted to a 1 h M.
-    - **The S and G2 boundaries are only duration cut-points.** Taken literally,
-      the skeleton model's events give the wrong lengths, because its Cdk1/Cdc20
-      pulse is broad. With G1/S at the cyclin E peak, S/G2 when cyclin A switches
-      E2F off, and M from cyclin A to cyclin B destruction, the shares come out at
-      33 / 22 / 36 / 8%.
+  - **Where the numbers come from.** Each threshold is a property of the model
+    rather than a fit:
+    - **E2F.** E2F is a Goldbeter–Koshland switch ($K_{1e2f} = K_{2e2f} = 0.01$)
+      that flips between ~0 and $E2F_{tot} = 3$, so 1.5 is its switch point. Any
+      level in between gives nearly the same times.
+    - **The cyclin E peak** always falls at cyclin A ≈ 1.87, for GF from 0.1 to
+      3. With E2F saturated, $dM_e/dt = 0$ is where $V_{de} M_a pprox v_{se} E2F_{tot}$:
+      cyclin A takes over from cyclin E.
+    - **Cyclin B 1.5** is half the full-cycle peak (2.73–3.0 for any GF above
+      threshold). Below the GF threshold (~0.072) the model still oscillates, but
+      cyclin B peaks at ≤ 0.6. The M gate sits in that gap, so a cell that isn't
+      cycling never enters M. The same level ends M, which is the paper's "end of
+      the cycle".
+  - **The phase lengths are model output.** At GF = 1 (23.6 h cycle) they are:
+
+    | phase | G1 | S | G2 | M |
+    |---|---|---|---|---|
+    | single cell, GF = 1 | 11.3 h (48%) | 4.0 h (17%) | 3.9 h (16%) | 4.4 h (19%) |
+    | single cell, GF = 0.1 | 13.8 h | 2.9 h | 4.2 h | 4.3 h |
+    | 150 noisy cells, GF = 1 | 11.6 ± 1.1 h | 4.1 ± 1.3 h | 3.8 ± 1.0 h | 4.3 ± 0.5 h |
+
+    - Lowering GF delays the cyclin E peak, which lengthens G1 and shortens S.
+      G2 and M hardly change.
+    - **M is long.** Real cells spend ~1 h in M; the model spends 4.4 h, because
+      its cyclin B peak is broad. The 2009 paper notes the same of its own Cdk1
+      peak. There, only the ATR/Chk1 replication checkpoint narrows it and brings
+      the phase lengths "closer to those measured experimentally". The skeleton
+      model doesn't have that checkpoint.
+    - **The 2009 paper doesn't split S from G2.** Its Fig. 2B labels only G1 |
+      S-G2 | G2/M. The S/G2 boundary here is the model's E2F switch-off.
+    - **The paper's Fig. 4 decomposition does not carry over.** There, cyclin A
+      pushes the Cdk1 module into an oscillatory, bistable domain (Cdc25/Wee1
+      feedback). The skeleton's cyclin B/Cdc20 module is a stable focus at every
+      cyclin A level, so the skeleton has no such switch to mark.
+    - E2F switches on 5.5 h after the end of the previous cycle, in G1 and before
+      the cyclin E peak, as the paper's restriction point is (2.6 h after the end
+      of the previous cycle, in its 19 h cycle).
+  - **Earlier versions** fitted the S and G2 cut-points (`cyclin B > 0.93`,
+    `cyclin A < 1.47`) to textbook phase lengths of 11/8/4/1 h. Those cut-points
+    had no molecular meaning.
   - **Growth.** Cells grow through interphase, G1, S and G2 (Tzur et al. 2009,
     *Science* 325:167; Son et al. 2012, *Nat Methods* 9:910). Each such cell gets
     the `grow_cells` behavior each step. `prefered_area` grows at
-    `growth_rate` = ln 2 / (23/24 × cycle), so it doubles over interphase, and
+    `growth_rate` = ln 2 / (0.81 × cycle), so it doubles over interphase (81% of
+    the cycle), and
     `prefered_perimeter` grows as its square root.
-  - **Division at mitotic exit.** A cell gets `split_cells` when it leaves M for G1
-    (`division_exit_to`), i.e. when cyclin B has been destroyed, as cytokinesis
-    follows anaphase. Both halves restart from target area 1 and the matching
-    perimeter.
+  - **Division at the end of M.** A cell gets `split_cells` when it leaves M for G1
+    (`division_exit_to`), i.e. when cyclin B has fallen to half its peak. Both
+    halves restart from target area 1 and the matching perimeter.
   - **Size cap (a guard only).** `max_prefered_area` = 3. About 0.1% of noisy cells
-    fall into the skeleton model's non-oscillating state, which reads as G1, and
-    would otherwise grow without limit. A cycling cell reaches ~2 before it divides.
+    fall into the skeleton model's runaway state: cyclin E climbs to ~9 with E2F
+    stuck on, so they stall in S and would otherwise grow without limit. A cycling cell reaches ~2 before it divides.
   - **Initial sizes.** The initial cells start at the target size their phase
     implies, so a cell seeded late in G2 doesn't split at birth size.
   - Neither uses `grow_divide`, which grows a cell to `crit_area` and then splits it.
@@ -154,8 +177,8 @@ The flat square sheet (`test_square.hf5`, 206 cells) runs with a **free border**
 | GF | 1 in every cell |
 | mechanics | viscosity 0.02 (dt 0.002), `prefered_perimeter` 3.5, `perimeter_elasticity` 0.5, area elasticity 1 |
 | rosettes | 4-fold vertices resolve after a 10 min mean wait (`p_4` 7.08, `p_5p` 0.708 per sim unit); tyssue's defaults gave ~12 h |
-| cell cycle | ≈ 20 time units (measured 20.15); grow in G1/S/G2 at 0.036, divide at mitotic exit |
-| run | to 1200 cells (t = 50.0, 997 divisions, 206 → 1203 cells), snapshot every 0.25 |
+| cell cycle | ≈ 20 time units (measured 20.06); grow in G1/S/G2 at 0.043, divide at the end of M |
+| run | to 1200 cells (t = 49.75, 1001 divisions, 206 → 1207 cells), snapshot every 0.25 |
 | final mesh | 0 folded, 0 invading vertices, 0 overlapping pairs (`find_intersections(strict=True)`, checked on every frame) |
 
 **Why it stays clean, and why it stops at 1200 cells.**
@@ -173,21 +196,26 @@ The flat square sheet (`test_square.hf5`, 206 cells) runs with a **free border**
   one 0.25-unit frame at a time and snapshots the mesh itself.
 
 **Checked in the run's snapshots:**
-- **Phase lengths per cell** (804 complete cycles, 0.3 h frame resolution): G1
-  10.7 ± 1.5 h, S 7.8 ± 1.3 h, G2 3.9 ± 0.6 h, M 1.0 ± 0.2 h, cycle 23.8 h, i.e.
-  45.0 / 32.8 / 16.4 / 4.2% (target 45.8 / 33.3 / 16.7 / 4.2%).
+- **Phase lengths per cell** (complete visits, 0.3 h frame resolution): G1
+  11.5 ± 1.0 h, S 4.0 ± 0.9 h, G2 3.8 ± 0.8 h, M 4.4 ± 0.3 h, cycle 23.7 h, i.e.
+  48.4 / 17.1 / 16.0 / 18.5%. These match the single-cell values in the phase table.
 - **Phase counts in the tissue are not phase lengths.** A snapshot of the growing
-  tissue has 55 / 29 / 13 / 3% of its cells in G1 / S / G2 / M, because an
+  tissue has 57 / 16 / 13 / 14% of its cells in G1 / S / G2 / M, because an
   exponentially growing population has more young cells than old ones. A phase
   spanning cell-cycle ages a₁–a₂ holds 2(2^−a₁ − 2^−a₂) of the cells, which
-  predicts 54.4 / 30.2 / 12.4 / 2.9%.
-- 1011 of the 1014 splits seen in the snapshots have the mother in M one frame
-  (0.25) earlier. The other 3 are founding cells seeded late in M that divided
-  before t = 0.25, when the t = 0 frame's phase column was not yet written.
-- Target area grows in G1, S and G2 at the configured rate (0.9% per frame) and not
-  at all in M.
-- Division-to-division time is 20.15 on average (minimum 17.8, maximum 25.2); no
-  cell divides twice in a row.
+  predicts 57.0 / 16.0 / 13.3 / 13.7%.
+- **Every split follows M.** All 1001 daughters seen in the snapshots have a mother
+  that was in M one frame (0.25) earlier.
+- **Phases always follow G1 → S → G2 → M.** The one exception in the snapshots is
+  a slow-cycling noisy cell. Its E2F switched off so late that cyclin B had already
+  peaked, so its G2 lasted less than one frame.
+- **Growth.** Target area grows in G1, S and G2 at the configured rate (~1.1% per
+  frame). It grows in M only during the first time unit, while seeded cells catch
+  up to their phase's size.
+- **Division timing.** Division-to-division time is 20.06 on average (minimum
+  16.5, maximum 24.5). 19 of 1207 cells, all slow cyclers, ever reach a target
+  area above 2.2. One cell (uid 364) stalls in S in the runaway state and stops at
+  the cap of 3.
 
 **The notebook also makes two GIFs** (`outputs/figures/growth_phase.gif` and
 `growth_cyclinB.gif`).
@@ -198,92 +226,16 @@ The flat square sheet (`test_square.hf5`, 206 cells) runs with a **free border**
   cell's own cyclins. `growth_cyclinB.gif` colours them by cyclin B.
 - Cells that divided within the last time unit have a magenta outline.
 
-## Second run: growth, then replicative senescence
-
-`python sbml_cell_cycle.py senescence [--seed N]` starts from the same sheet and
-mechanics. Each division lowers the lineage's sensitivity to growth factor, so the
-tissue grows for a few cycles and then stops for good.
-
-- **Replicative age.**
-  - `split_cells` increments a `generation` column on the mother before the split,
-    so both halves carry it.
-  - The process maps it to the model's input: GF = 0.05^generation
-    (`input_columns: {GF: generation}`, `input_functions: {GF: exponential}`).
-- **Arrest comes from the model.** Only generation 0 is above the GF > 0.072
-  threshold. The commitment lag carries lineages through two to four divisions,
-  mostly three,
-  and the G1/S switch then holds them in G0. Generation never decreases, so the
-  arrest is irreversible.
-- **Extra phase rule:** `G0: cyclin_D_Cdk4_6 < 0.04`, checked after M, G2 and S.
-  - Cyclin D is the model's mitogen sensor. 0.04 is its steady state at the
-    cycling threshold (0.043 at GF = 0.072), so the rule reads "this cell's
-    mitogen signal is below the level that sustains cycling".
-  - A cell finishing a committed cycle is still labelled S, G2 or M. Its mitotic
-    exit can lead straight into G0, so division is on leaving M for G1 **or** G0.
-  - G0 cells never divide.
-- **Growth through interphase and in G0,** at the growth run's rate. In a
-  committed last cycle cyclin D has already collapsed, so G1 reads as G0; growing
-  in G0 as well keeps such a cell from dividing undergrown. (With the earlier
-  rules, growth in G1 + G2 only left those cells to divide undergrown, and the
-  sheet folded at ~540 cells.)
-- **Senescent enlargement.**
-  - G0 cells keep growing until `max_prefered_area` = 2 (twice the birth area).
-  - With the earlier rules, arrested cells left at their size sat packed at area
-    0.75–0.85, and late divisions among them folded 4 of 5 seeds.
-  - The cap also stops the rare non-oscillating cell from inflating.
-- **No minimum division interval.** The earlier rules needed one: at GF = 0.05
-  cyclin A peaked right at the old M rule's 2.0, and a just-split cell flipped
-  M → G2 → M and split again (3–5% of divisions). Dividing at mitotic exit, with
-  Cdc20 required for M, removes this. In a 400-lineage single-cell check no
-  division interval was below half a cycle. Without the Cdc20 condition, the
-  arrested cells' small damped cyclin B rebounds read as extra mitoses (5.5
-  instead of 2.6 divisions per lineage).
-
-| seed | final cells | fold | 95% of growth by | G0 at t = 120 | mean area | final generations 2 / 3 / 4 |
-|---|---|---|---|---|---|---|
-| 20260930 | 1324 | 6.43 | 63.75 | 99.5% | 1.80 | 26 / 69 / 5% |
-| 2 | 1284 | 6.23 | 63.25 | 99.8% | 1.80 | 30 / 65 / 4% |
-| 3 | 1322 | 6.42 | 64.0 | 99.5% | 1.80 | 26 / 69 / 5% |
-| 4 | 1355 | 6.58 | 64.5 | 99.5% | 1.81 | 24 / 69 / 6% |
-| 5 | 1352 | 6.56 | 66.75 | 99.7% | 1.79 | 25 / 68 / 7% |
-
-- All five reach t = 120 with every 0.25 frame clean (`find_intersections(strict=True)`).
-- The shortest division-to-division time is 18.2.
-- Compared with the earlier rules (1032–1066 cells, 5.0–5.2×, generations 2 / 3
-  ≈ 57 / 41%), most lineages now make one more division. Dividing at mitotic exit
-  rather than at M entry gives a committed low-GF cycle the extra hours it needs
-  to finish.
-- **The tissue grows in two steps.**
-  - It tracks the GF = 1 run to ~800 cells at t ≈ 40.
-  - It then slows, and grows in a last wave (the committed cycles of the
-    generation-2 and -3 cells) to a plateau by t ≈ 70.
-- Each seed still has 30–50 divisions after t = 70 (3–4%). These are generation-3
-  cells finishing a committed cycle that runs slower at their very low GF
-  (division-to-division ~28 instead of ~20). Each goes through S, G2 and M.
-- At low GF, Cdc20 can switch off just before cyclin B falls below 0.1, so ~4% of
-  low-GF mitoses end slightly early (checked at 0.01 h resolution over 400
-  lineages). They are still real mitoses: every division after a lineage's first
-  is preceded by S and G2.
-- Mean cell area rises from ~1.3 to 1.8 as G0 cells enlarge.
-- The notebook (Section 5) adds:
-  - time series (cell number, phases, generations, d ln N/dt, mean and tissue area);
-  - snapshots;
-  - two GIFs (`senescence_phase.gif` and `senescence_generation.gif`);
-  - a lineage trace;
-  - the final-generation distribution.
-
 ## Running
 
 ```bash
 conda activate vivarium-tyssue
 cd Experiments/sbml_cell_cycle
 python sbml_cell_cycle.py
-for s in 20260930 2 3 4 5; do python sbml_cell_cycle.py senescence --seed $s; done
 jupyter nbconvert --to notebook --execute --inplace sbml_cell_cycle_analysis.ipynb
 ```
 
-- The senescence runs write `outputs/senescence/` (default seed) and
-  `outputs/senescence_seed<N>/`, with the same files as the growth run.
+- `--seed N` writes `outputs/growth_seed<N>/` instead.
 - `outputs/growth/history.hf5` holds vert/edge/face snapshots every 0.25 time
   units, including every cell's `cc_*` state.
 - `python sweep_folding.py ...` reruns the folding sweeps; see `SWEEPS.md`.
@@ -295,10 +247,11 @@ jupyter nbconvert --to notebook --execute --inplace sbml_cell_cycle_analysis.ipy
 
 - **No size checkpoint.** The cycle runs on its own clock. Growth is prescribed by
   phase, and a cell divides at mitotic exit whatever size it has actually reached.
-- **S and G2 are fitted, not observed.** The skeleton model has no DNA-replication
-  variable and no Cdc25/Wee1 switch at G2/M, so its S/G2 and G2/M boundaries are
-  cut-points calibrated to measured phase lengths (see the phase table). The
-  phase lengths are for a generic 24 h human cell, not for a specific epithelium.
+- **M lasts 4.4 h, not ~1 h.** The skeleton model's cyclin B peak is broad, and it
+  has no ATR/Chk1 checkpoint or Cdc25/Wee1 switch to sharpen it. The phase
+  boundaries are the model's own events, so they inherit this.
+- **No DNA-replication variable.** S is "cyclin E has peaked and E2F is still
+  on", not "DNA is being replicated".
 - **No CKIs (p21/p27) or pRB**, so there is no DNA-damage checkpoint.
 - **Commitment is set before the previous mitotic exit.** Any signal coupled to GF
   acts one to two division rounds late. Models with a G1 restriction point

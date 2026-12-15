@@ -7,21 +7,16 @@ Demonstrates two things:
     SBML file and compiled once into a vectorised numpy right-hand side
     (``vivarium_tyssue.sbml.VectorizedSBML``).
   * **One copy of that model per cell.** The ``SBMLCellCycle`` process integrates a
-    6-variable state for every living face and reads each cell's phase from it
-    (rules calibrated to measured human phase lengths, G1/S/G2/M = 11/8/4/1 h).
-    A cell grows through interphase (G1, S, G2), holds its size in M and divides
-    at mitotic exit; daughters inherit their mother's state.
+    6-variable state for every living face and moves each cell through G1 -> S ->
+    G2 -> M at molecular events of its own Cdk network (cyclin E peak, E2F switched
+    off, cyclin B peak, cyclin B back down to half its peak; Gerard & Goldbeter
+    2009). Phase lengths are model output, not targets. A cell grows through
+    interphase (G1, S, G2), holds its size in M and divides at the end of M;
+    daughters inherit their mother's state.
 
-Two scenarios on the flat square sheet (``test_square.hf5``, 206 cells) with a
-free border (``model_factory``):
-
-  * **growth**: growth factor GF = 1 in every cell, grown from 206 to
-    ``TARGET_CELLS`` cells.
-  * **senescence**: replicative aging. Each division lowers a lineage's mitogen
-    sensitivity, GF = ``SENESCENCE_DECAY`` ** generation, read per cell from the
-    ``generation`` face column that ``split_cells`` increments. The model's G1/S
-    switch turns that decline into permanent arrest (G0), so the tissue grows for
-    a few cycles and then stops at a fixed size.
+The run grows the flat square sheet (``test_square.hf5``, 206 cells) with a free
+border (``model_factory``) and growth factor GF = 1 in every cell, from 206 to
+``TARGET_CELLS`` cells.
 
 A freely growing vertex sheet eventually folds: faces pass through each other,
 since the model has no anti-self-intersection term. How large it gets first is set
@@ -41,9 +36,8 @@ single-cell behaviour, figures and GIFs are in ``sbml_cell_cycle_analysis.ipynb`
 Run from the repo's ``vivarium-tyssue`` conda env:
 
     cd Experiments/sbml_cell_cycle
-    python sbml_cell_cycle.py                         # growth
-    python sbml_cell_cycle.py senescence              # -> outputs/senescence/
-    python sbml_cell_cycle.py senescence --seed 2     # -> outputs/senescence_seed2/
+    python sbml_cell_cycle.py                         # -> outputs/growth/
+    python sbml_cell_cycle.py --seed 2                # -> outputs/growth_seed2/
 """
 from __future__ import annotations
 
@@ -81,44 +75,51 @@ SEED = 20260930
 SCENARIO = "growth"
 
 # The SBML model and its coupling.
-# Cell-cycle phases from each cell's own cyclins, first match wins, else G1.
+# Cell-cycle phases from each cell's own Cdk network, as an ordered progression
+# G1 -> S -> G2 -> M -> G1 (phase_order). Each rule is the *entry event* of its
+# phase; a cell stays in a phase until the next phase's event fires, so phases
+# never skip or reverse and each transition happens once per cycle. Every
+# boundary is a molecular event of the model, not a fitted duration:
 #
-# Target phase lengths: a typical rapidly proliferating human cell, 24 h cycle,
-# G1 ~11 h, S ~8 h, G2 ~4 h, M ~1 h (Cooper, The Cell: A Molecular Approach,
-# 2nd ed. 2000, NCBI Bookshelf NBK9876; Cooper & Hausman, 4th ed. 2007, p. 650;
-# BioNumbers 112260), i.e.
-# 45.8 / 33.3 / 16.7 / 4.2 % of the cycle.
+#   * G1 -> S: cyclin E/Cdk2 peaks (d cyclin E / dt turns negative) while E2F is
+#     on. Gerard & Goldbeter 2009 (PNAS 106:21643) associate the cyclin E/Cdk2
+#     peak with the G1/S transition. In the skeleton model this is where cyclin
+#     A-driven degradation of cyclin E overtakes its E2F-driven synthesis, which
+#     always happens at cyclin A ~1.87, whatever GF.
+#   * S -> G2: cyclin A/Cdk2 switches E2F off. E2F is a Goldbeter-Koshland switch
+#     (K1e2f = K2e2f = 0.01) that flips between ~0 and E2F_total = 3, so 1.5 is
+#     its switch point. The 2009 paper lumps S and G2 ("S-G2"); this split puts
+#     the end of S at the end of E2F-driven transcription, which cyclin A-Cdk2
+#     phosphorylation of E2F1/DP1 shuts off (Krek et al. 1994, Cell 78:161;
+#     1995, Cell 83:1149).
+#   * G2 -> M: cyclin B/Cdk1 peaks: APC/C-Cdc20 destruction overtakes its
+#     synthesis ("the peak in cyclin B/Cdk1 brings about the G2/M transition",
+#     Gerard & Goldbeter 2009). The peak must also exceed 1.5, half the
+#     full-cycle peak: cycling cells peak at 2.7-3.0, while below the GF
+#     threshold (~0.072) the model's small oscillation peaks at <= 0.6. The
+#     threshold sits in that gap, so a cell that isn't cycling never enters M.
+#   * M -> G1: cyclin B/Cdk1 falls back to half its peak. The 2009 paper takes
+#     "the midpoint of the decrease in the preceding peak in Cdk1" as "the end of
+#     the preceding cell cycle". The cell divides here (DIVISION_EXIT_TO).
 #
-# The skeleton model orders its cyclins like a real cycle (cyclin E -> A -> B,
-# then Cdc20/APC destroys A and B; Gerard & Goldbeter 2011, 2012) but its
-# Cdk1/Cdc20 pulse is broad: placing boundaries at those events alone gives
-# ~33 / 22 / 36 / 8 %. So the thresholds below are calibrated on the GF = 1 limit
-# cycle so that each phase gets its measured share (with the per-cell parameter
-# noise, 300 cells: 45.9 / 33.7 / 16.4 / 4.0 %):
-#   * M = mitosis as far as cyclin destruction marks it: APC/C-Cdc20 active
-#     (Cdc20 above the midpoint of its 0.47-2.36 range), cyclin A already
-#     destroyed (it is degraded from prometaphase; den Elzen & Pines 2001, JCB
-#     153:121) and cyclin B being destroyed (from metaphase; Clute & Pines 1999,
-#     Nat Cell Biol 1:82). 0.69 places M entry 1 h before cyclin B is gone
-#     (< 0.1), which is mitotic exit: the cell divides there (DIVISION_EXIT_TO).
-#     Requiring Cdc20 keeps the small damped cyclin B rebounds of an arrested
-#     (low-GF) cell out of M; without it they read as extra mitoses.
-#   * G2 and S boundaries are duration cut-points, not molecular events: the
-#     model's S/G2 marker (E2F switched off by cyclin A) comes ~6 h early. S runs
-#     from cyclin B rising past 0.93 (10.8 h after mitotic exit) to cyclin A
-#     falling below 1.47 (18.7 h), G2 from there to M entry (22.6 h).
+# The resulting lengths are model output (GF = 1, 23.6 h cycle): G1 11.3, S 4.0,
+# G2 3.9, M 4.4 h (48 / 17 / 16 / 19 %). M is long because the skeleton model's
+# cyclin B peak is broad. The 2009 paper says the same of its Cdk1 peak; only the
+# ATR/Chk1 checkpoint, which the skeleton lacks, narrows it. Lowering GF
+# lengthens G1 (13.8 h at GF 0.1); G2 and M hardly change.
 PHASES = [
-    "M: cyclin_B_Cdk1 < 0.69 & cyclin_B_Cdk1 > 0.1 & cyclin_A_Cdk2 < 0.5 & Cdc20_active > 1.4",
-    "G2: cyclin_A_Cdk2 < 1.47 & cyclin_B_Cdk1 > 0.69",
-    "S: cyclin_B_Cdk1 > 0.93",
+    "G1: cyclin_B_Cdk1 < 1.5",
+    "S: transcription_factor_E2F_active > 1.5 & d_cyclin_E_Cdk2 < 0",
+    "G2: transcription_factor_E2F_active < 1.5",
+    "M: d_cyclin_B_Cdk1 < 0 & cyclin_B_Cdk1 > 1.5",
 ]
-PHASE_NAMES = ["G1", "M", "G2", "S"]     # SBMLCellCycle.phase_names for PHASES
+PHASE_ORDER = ["G1", "S", "G2", "M"]
+PHASE_NAMES = ["G1", "S", "G2", "M"]     # SBMLCellCycle.phase_names for PHASES
 # Cells grow through interphase (G1, S and G2; Tzur et al. 2009, Science 325:167;
-# Son et al. 2012, Nat Methods 9:910) and divide at mitotic exit, as cytokinesis
-# follows cyclin B destruction: on leaving M for G1 (or G0, in the senescence
-# scenario).
+# Son et al. 2012, Nat Methods 9:910) and divide at the end of mitosis, on leaving
+# M for G1.
 GROWTH_PHASES, DIVISION_PHASE, DIVISION_EXIT_TO = ["G1", "S", "G2"], "M", ["G1"]
-GROWTH_FRACTION = 23.0 / 24.0       # interphase share of the cycle (all but M)
+GROWTH_FRACTION = (11.3 + 4.0 + 3.9) / 23.6   # interphase share of the cycle (~0.81)
 GROWTH_FACTOR = 1.0                 # GF in every cell (full cycles need GF > ~0.072)
 MODEL_PERIOD = 23.6                 # hours of model time at GF = 1
 CYCLE_TIME = 20.0                   # desired cycle length in sim time units
@@ -127,9 +128,16 @@ TIME_SCALE = MODEL_PERIOD / CYCLE_TIME
 GROWTH_RATE = np.log(2.0) / (GROWTH_FRACTION * CYCLE_TIME)
 BIRTH_AREA = 1.0
 # A guard only: a cycling cell reaches ~2x before it divides. With the parameter
-# noise a few cells (~0.1%) fall into the skeleton model's non-oscillating state
-# (read as G1, a growth phase) and would otherwise inflate without limit.
+# noise a few cells (~0.1%) fall into the skeleton model's runaway state (cyclin E
+# climbs to ~9 with E2F stuck on), stall in S, a growth phase, and would otherwise
+# inflate without limit.
 MAX_PREFERED_AREA = 3.0 * BIRTH_AREA
+# Seeded cells start at the target size their phase implies (a cell seeded in M
+# has grown through all of interphase, ~2x), but the mesh starts with every cell
+# at area ~1.1. Jumping a third of the sheet's targets to 1.6-2.0 at t = 0 folded
+# 2 of 5 seeds within the first frame, so they grow to it over one time unit
+# instead (catch-up growth at ln 2 per unit, on top of their phase's own growth).
+INITIAL_GROWTH_TIME = 1.0
 # Per-cell lognormal noise on the synthesis/degradation rates the period is most
 # sensitive to (±20% moves the period ~±8%), so sisters drift apart.
 PARAMETER_NOISE = {"vsa": 0.1, "vse": 0.1, "Vde": 0.1}
@@ -160,54 +168,22 @@ TARGET_CELLS = 1200    # stop here: clean on 9/10 seeds at this viscosity (SWEEP
 FRAME_DT = 0.25        # snapshot (and fold check) interval
 TF = 80.0              # safety cap; the target is reached near t = 60
 
-# Senescence scenario: replicative aging. Every division multiplies a cell's
-# mitogen sensitivity by SENESCENCE_DECAY, GF = SENESCENCE_DECAY ** generation.
-# Full cycles need GF > ~0.072, so a generation-1 cell is already below threshold;
-# the commitment lag (decision ~3 h before mitotic exit) still lets most lineages
-# finish 2-3 divisions in all, i.e. ~5x the initial cells (mechanics-free check).
-SENESCENCE_DECAY = 0.05
-# Cyclin D/Cdk4-6 is the mitogen sensor (its synthesis follows GF; 0.185 at
-# GF = 1). 0.04 is its steady state at GF ~0.07, the lowest GF that still gives
-# full cycles (0.043 at GF = 0.072, 0.031 at GF = 0.05), so the rule reads "this
-# cell's mitogen signal is below the cycling threshold". E2F and the other cyclins
-# of an arrested cell damp out over 60-80 h. G0 is checked after the S/G2/M rules,
-# so a cell finishing a committed cycle is still labelled S, G2 or M, and its
-# mitotic exit can lead straight into G0 (DIVISION_EXIT_TO includes it). G0 cells
-# never divide.
-G0_RULE = "G0: cyclin_D_Cdk4_6 < 0.04"
-# Growth through interphase as in the growth scenario, and in G0 too, up to
-# SENESCENCE_MAX_AREA: senescent cells enlarge and flatten. Cyclin D falls within
-# hours of each division, so in a lineage's last (committed) cycle G1 already reads
-# as G0; growing in G0 keeps such a cell from dividing undergrown. Without G0
-# growth the arrested cells sat packed at area ~0.75-0.85 and the late divisions
-# among them folded the sheet (4 of 5 seeds, at 445-1033 cells, with the earlier
-# phase rules).
-SENESCENCE_GROWTH_PHASES = ["G1", "S", "G2", "G0"]
-SENESCENCE_GROWTH_RATE = GROWTH_RATE
-# Growth stops at twice the birth area: a senescent cell enlarges to about the size
-# of a cell about to divide. It also stops the few cells that fall into the
-# skeleton model's non-oscillating state from inflating (with the earlier rules one
-# reached 13x its target and folded a plateaued sheet).
-SENESCENCE_MAX_AREA = 2.0 * BIRTH_AREA
-# (Dividing at mitotic exit, and requiring Cdc20 for M, removed the M -> G2 -> M
-# flicker that needed a minimum division interval with the earlier rules: in a
-# 400-lineage single-cell check no division interval was below half a cycle.)
 SCENARIOS = {
-    "growth": {"phases": PHASES, "growth_phases": GROWTH_PHASES,
+    "growth": {"phases": PHASES, "phase_order": PHASE_ORDER, "growth_phases": GROWTH_PHASES,
                "division_exit_to": DIVISION_EXIT_TO, "growth_rate": GROWTH_RATE,
                "max_prefered_area": MAX_PREFERED_AREA, "target": TARGET_CELLS, "tf": TF},
-    # Run on well past the last division to show the plateau; the cap only guards
-    # against a runaway (the free sheet folds near ~1500 cells).
-    "senescence": {"phases": PHASES + [G0_RULE], "growth_phases": SENESCENCE_GROWTH_PHASES,
-                   "division_exit_to": DIVISION_EXIT_TO + ["G0"],
-                   "growth_rate": SENESCENCE_GROWTH_RATE,
-                   "max_prefered_area": SENESCENCE_MAX_AREA, "target": 1500, "tf": 120.0},
 }
 
 
 def phase_names(scenario: str = SCENARIO) -> list:
-    """SBMLCellCycle.phase_names for a scenario: the default phase, then the rules'."""
-    return ["G1"] + [r.split(":")[0].strip() for r in SCENARIOS[scenario]["phases"]]
+    """SBMLCellCycle.phase_names for a scenario: the default phase, then the other
+    rules' phases in order."""
+    names = ["G1"]
+    for rule in SCENARIOS[scenario]["phases"]:
+        name = rule.split(":")[0].strip()
+        if name not in names:
+            names.append(name)
+    return names
 
 # A cell counts as cycling if it divided within this long (sim time).
 CYCLING_WINDOW = 1.5 * CYCLE_TIME
@@ -249,8 +225,6 @@ def solver_config(dataset_path: Path, scenario: str = SCENARIO) -> dict:
     # Declared so the History records every cell's model state (and daughters
     # inherit it through the copied face row).
     face_params.update({col: 0.0 for col in state_columns()})
-    if scenario == "senescence":
-        face_params["generation"] = 0.0   # incremented on both halves by split_cells
     return {
         "name": "Growing Flat Square",
         "eptm": str(dataset_path),
@@ -283,6 +257,7 @@ def cell_cycle_config(scenario: str = SCENARIO) -> dict:
         "time_scale": TIME_SCALE,
         "parameters": {"GF": GROWTH_FACTOR},
         "phases": SCENARIOS[scenario]["phases"],
+        "phase_order": SCENARIOS[scenario]["phase_order"],
         "growth_phases": SCENARIOS[scenario]["growth_phases"],
         "division_phase": DIVISION_PHASE,
         "division_exit_to": SCENARIOS[scenario]["division_exit_to"],
@@ -292,14 +267,8 @@ def cell_cycle_config(scenario: str = SCENARIO) -> dict:
         "parameter_noise": PARAMETER_NOISE,
         "geom": "SheetGeometry",
         "initial_state": "limit_cycle",
+        "initial_growth_time": INITIAL_GROWTH_TIME,
     }
-    if scenario == "senescence":
-        # GF = SENESCENCE_DECAY ** generation  (exponential_gradient: a**x + c).
-        config.update({
-            "input_columns": {"GF": "generation"},
-            "input_functions": {"GF": "exponential"},
-            "input_args": {"GF": {"a": SENESCENCE_DECAY, "c": 0.0}},
-        })
     return config
 
 
@@ -413,7 +382,7 @@ def save_history(datasets: dict, path: Path) -> int:
 
 def summarise(datasets: dict, scenario: str = SCENARIO) -> pd.DataFrame:
     """Per recorded time: cells, divisions so far, cycling cells, cells per phase,
-    area, strain, the tissue's area and (senescence) the generation reached."""
+    area, strain and the tissue's area."""
     faces = datasets["face"]
     names = phase_names(scenario)
     rows = []
@@ -435,9 +404,6 @@ def summarise(datasets: dict, scenario: str = SCENARIO) -> pd.DataFrame:
             "tissue_area": float(fd["area"].sum()),
         }
         row.update({f"n_{p}": int((fd["cc_phase"] == i).sum()) for i, p in enumerate(names)})
-        if "generation" in fd.columns:
-            row["mean_generation"] = float(fd["generation"].mean())
-            row["max_generation"] = int(fd["generation"].max())
         rows.append(row)
     return pd.DataFrame(rows)
 

@@ -1,0 +1,139 @@
+schema_version: 3
+name: jamming-transition
+title: A scheduled jamming ramp leaves the sheet at the fluid–rigid boundary (null)
+created: '2026-12-15'
+status: in-progress
+phase: Evaluate
+design_status: approved
+implementation_status: complete
+simulation_status: ran
+evaluation_status: evaluated
+question: >-
+  Does a CellJamming event that, at a trigger time, ramps the preferred perimeter
+  toward a lower target drive a fluctuating tyssue sheet across the rigidity
+  (jamming) threshold — from a fluid regime (shape index above ~3.81) to a rigid one
+  (below)?
+objective: >-
+  Run T. Rahman's jamming composite (a stochastically-fluctuating sheet with a
+  scheduled CellJamming event) past its trigger time and test, with the cell
+  shape-index order parameter, whether the sheet actually crosses the fluid→rigid
+  threshold — and show the sheet dynamics with animations and snapshots.
+hypothesis: >-
+  When CellJamming fires it ramps the preferred perimeter toward the [3.0, 4.2]
+  band, lowering the target shape index, so the mean cell shape index p/√A should
+  fall below the ~3.81 rigidity threshold — the signature of a fluid→rigid jamming
+  transition.
+study_card:
+  purpose: >-
+    Test whether the composite's default CellJamming schedule is enough to jam the
+    sheet, using the shape-index order parameter as the readout.
+  background: >-
+    In vertex models the cell shape index p/√A is the jamming order parameter: above
+    a critical value (~3.81 for disordered packings) the tissue is fluid and cells
+    rearrange freely; below it the tissue is rigid (jammed). Lowering the preferred
+    perimeter lowers the target shape index, which can drive the transition.
+  verdict: no-transition-observed
+  key_metrics:
+  - label: mean cell shape index (p/sqrt(A)) across the run
+    value: 'stays ~3.80–3.84 (threshold ~3.81); min 3.80, does not fall into the rigid regime'
+    status: null-result
+  - label: effect of the CellJamming ramp on the shape index
+    value: 'negligible — the order parameter is essentially flat before and after the trigger'
+    status: null-result
+description: >-
+  A flat test_square sheet is integrated under LineTension + FaceAreaElasticity +
+  PerimeterElasticity by the EulerSolver, with StochasticLineTension (OU) driving
+  fluctuations and a CellJamming event scheduled to ramp the preferred perimeter
+  toward [3.0, 4.2]. This run tests whether that scheduled ramp jams the sheet.
+  It does not: the mean shape index sits at the fluid–rigid boundary (~3.82) and
+  the ramp produces no measurable drop. Parameters are the composite's own (note the
+  perimeter elasticity is weak, 0.1), so the actual cell shape does not follow the
+  ramped preferred perimeter below the threshold. An honest null, not a tuned pass.
+baseline:
+- name: jamming
+  composite: vivarium_tyssue.composites.jamming
+  description: Fluctuating sheet with a scheduled CellJamming perimeter ramp.
+conditions:
+  baseline:
+    composite: vivarium_tyssue.composites.jamming
+    params:
+      interval: 0.1
+  model_settings: []
+variants:
+- name: reference
+  description: >-
+    Canonical 1200-step run (seed 0) spanning well past the CellJamming trigger, so
+    any transition would be visible in the shape-index trajectory.
+  params:
+    interval: 0.1
+visualizations:
+- name: Sheet at the jamming threshold (top view)
+  address: local:TissueSheetGif
+  config:
+    title: Fluctuating sheet spanning the jamming trigger — top view (x-y)
+    coords: [x, y]
+    num_frames: 40
+    sources: [jamming]
+    caption: >-
+      The sheet viewed from above (x-y) across the whole run, spanning the scheduled
+      CellJamming trigger. The sheet fluctuates under the OU line tension throughout;
+      the mean cell shape index stays at the fluid–rigid boundary (~3.82, threshold
+      ~3.81) and does not drop into the rigid regime — no visible jamming transition
+      under the default coupling.
+- name: Shape snapshots across the trigger (top view)
+  address: local:TissueSheetSnapshots
+  config:
+    title: Snapshots across the jamming trigger (x-y)
+    coords: [x, y]
+    n_panels: 6
+    sources: [jamming]
+    caption: >-
+      Six x-y stills spanning the trigger; the cell packing looks qualitatively the
+      same before and after, consistent with the flat shape-index trajectory (no
+      transition).
+limitations:
+- Pure mechanics with the composite's hand-set jamming schedule and a weak perimeter
+  elasticity (0.1); the actual cell shape does not follow the ramped preferred
+  perimeter below threshold, so the sheet never jams here.
+- A single seed is shown.
+- The interval parameter did not take effect in this run (global_time advanced 1 per
+  step), so the trigger fired early; the long post-trigger window still shows no
+  transition, so the null is robust to that detail.
+findings:
+- id: F1
+  kind: computational
+  status: refutes
+  statement: >-
+    The composite's default CellJamming schedule does not jam the sheet — the shape
+    index stays at the fluid–rigid boundary throughout.
+  summary: >-
+    Over a 1200-step run spanning the CellJamming trigger, the mean cell shape index
+    stays ~3.80–3.84 (threshold ~3.81); it never falls into the rigid regime, and
+    the ramp produces no measurable drop. The sheet remains marginally fluid.
+  explanation: >-
+    The CellJamming event ramps the preferred perimeter, but with the default weak
+    perimeter elasticity (0.1) the actual cell perimeter (and thus the shape index)
+    barely tracks the preferred value, so the order parameter does not cross the
+    threshold.
+  evidence: {observed: 'mean shape index ~3.82 throughout (min 3.80); threshold ~3.81', units: dimensionless}
+  provenance:
+    run_ids: [jamming__jamming]
+    composite: vivarium_tyssue.composites.jamming
+conclusion: >-
+  As run with its default parameters, T. Rahman's jamming composite does not cross
+  the rigidity threshold: the mean cell shape index sits at the fluid–rigid boundary
+  (~3.82) across the whole run and the scheduled CellJamming ramp has negligible
+  effect on it. This is an honest null — the composite runs and the order parameter
+  is well-defined, but a visible fluid→rigid transition would require stronger
+  perimeter elasticity (so cell shape follows the ramped preferred perimeter) or a
+  lower target band. Recorded as a demonstration of the measurement, not a tuned
+  pass.
+discovery_implications:
+  next_steps:
+  - Increase the perimeter elasticity (or lower the target perimeter band) so the
+    actual shape index follows the ramp, then re-test for the transition.
+  - Sweep the target perimeter band and perimeter elasticity to locate where the
+    sheet actually jams.
+  uncertainties:
+  - Whether the marginal shape index (~3.82) reflects the initial mesh packing rather
+    than the imposed dynamics.

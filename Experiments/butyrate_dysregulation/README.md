@@ -84,6 +84,7 @@ document for compose-api (https://compose.cam.uchc.edu, `/ui/simulations/new`):
 ```bash
 python compose_sweep.py                                       # outputs/compose/sweep.omex (10 crypts)
 python compose_sweep.py --grid lum5_K40,lum0.5_K160 --name mini
+python compose_sweep.py --transport ray                       # outputs/compose/sweep_ray.omex (see below)
 python compose_results.py results_*.pber --csv sweep.csv      # composition + replacement per crypt
 ```
 
@@ -125,3 +126,41 @@ exact hours. Each row carries its `global_time`.
 
 Not reproducible run to run: threads share the global RNGs, so crypts cannot be seeded individually. Compare
 aggregates across runs.
+
+### Ray transport (`--transport ray`, local proof 2026-12-18)
+
+`python compose_sweep.py --transport ray` writes `outputs/compose/sweep_ray.omex`. Ray output always takes a `_ray`
+suffix, so it never overwrites `sweep.omex`/`mini.omex`; `--grid lum5_K40,lum0.5_K160 --name mini` gives
+`mini_ray.omex`. In a Ray document:
+
+- the solver and Gillespie use `ray:vivarium_tyssue.processes.<module>.<Class>` addresses. process-bigraph's Ray
+  protocol runs each on a pooled Ray actor (a separate OS process) and sends each tick's due updates together, so
+  there is no `parallel_processes` key. Emitters stay `local:RAMEmitter`;
+- each crypt's initial `Tissue State <c>` and `Behaviors <c>: []` are written into the document. The Ray shadow
+  process (process-bigraph 1.11.2) does not forward `initial_state()`, so without this EulerSolver never fills its
+  stores and the first step fails with `KeyError: 'behaviors'`. This makes `sweep_ray.pbg` about 3.9 MB;
+- `RAY_SHARDS_DEFAULT` sets the actors per class (EulerSolver, Gillespie). Set it to the crypt count. Unset, it is
+  `os.cpu_count()`, which on a cluster node is the whole node.
+
+Local check, in the same cluster-mirroring venv plus `process-bigraph[ray]==1.11.2` (ray 2.61.0), on a 12-CPU Mac:
+- **Correctness:** `mini_ray.omex` for 5 h: exit 0, no Ray processes left, face counts 704 → 719 and 722 by 5 h
+  (serial: first change at ~3.9 h), finite values, and composition and `initial_intact` in line with serial runs.
+  `sweep_ray.omex` at 0.01 h: all 10 emitters have a t=0 row.
+- **Speed** (wall time per simulated hour, startup subtracted):
+
+  | crypts | serial | threads | Ray |
+  |---|---|---|---|
+  | 1 | 6.8 s | – | 7.7 s |
+  | 2 | 14.2 s | – | 10.6 s |
+  | 4 | 28.8 s | – | 12.7 s |
+  | 10 | ~70 s (est.) | ~93 s | ~20 s |
+
+  The driver still applies every update and unpickles the solver frames each 0.001 tick, so each added crypt costs
+  it ~1.2 s per hour. Ray startup is ~10–16 s (vs ~2 s).
+- **Memory:** 10 crypts ≈ 4.9 GB summed RSS (20 actors, idle Ray workers, driver), against ~0.34 GB threaded.
+- **Projection:** 10 crypts × 336 h ≈ 1.9 h on this Mac with Ray (vs ~6.5 h serial), still past the 30-minute limit.
+
+Blocking a Ray run on compose-api (not addressed yet):
+- `ray` is not in compose-api's vivarium-tyssue 0.1.2 lock (the engine would need a `ray` extra and a re-lock);
+- the vivarium-tyssue entry declares no `run_environment` prefixes, so a document cannot set `RAY_SHARDS_DEFAULT`;
+- the CPUs a compose-api SLURM job gets are unknown. Ray only helps with about one CPU per crypt.

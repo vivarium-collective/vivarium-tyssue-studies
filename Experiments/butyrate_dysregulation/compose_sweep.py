@@ -15,8 +15,22 @@ Layout, for crypt ``<c>`` (e.g. ``lum0.5_K160``):
     Gillespie <c>     Gillespie     -> Behaviors <c>, Gillespie Trigger <c>
     emitter <c>       RAMEmitter    <- Tissue State <c>/face_df, global_time
 
-and the document's top-level ``parallel_processes: true`` makes the Composite invoke
-each tick's due processes (one solver step per crypt) on a thread pool.
+How the crypts run side by side (``--transport``):
+  * ``threads`` (default): ``local:`` addresses and a top-level ``parallel_processes: true``,
+    so each tick's due processes go to a thread pool. They share the GIL, so this is no
+    faster than serial (measured; see README).
+  * ``serial``: the same document with ``parallel_processes: false``.
+  * ``ray``: the solver and Gillespie get ``ray:<module>.<Class>`` addresses. process-bigraph's
+    Ray protocol runs each one on a pooled Ray actor, a separate OS process, and sends a
+    tick's due updates together. There is no ``parallel_processes`` key. Emitters stay
+    ``local:`` (the runner gathers only top-level local emitters). The pool size per class
+    is ``RAY_SHARDS_DEFAULT`` (default ``os.cpu_count()``): set it to the crypt count. Ray
+    output is named ``<name>_ray`` so it never overwrites a threads/serial document.
+    The Ray shadow process in process-bigraph 1.11.2 does not forward ``initial_state()``,
+    so EulerSolver could not fill ``Tissue State <c>`` from the mesh and the first solver
+    step fails (``KeyError: 'behaviors'``). A Ray document therefore carries each crypt's
+    initial ``Tissue State`` (EulerSolver's own ``initial_state()``, computed here) and
+    ``Behaviors: []``.
 
 What the cluster does differently from a local study run, and so what this sets:
   * no Rust kernels on compose-api -> ``backend: python`` (explicit, so a local run matches);
@@ -33,6 +47,7 @@ That needs the ``long-runs`` role (or a SLURM limit above 30 min). See README.
     python compose_sweep.py                                  # full grid -> outputs/compose/sweep.omex
     python compose_sweep.py --grid lum5_K40,lum0.5_K160 --name mini
     python compose_sweep.py --serial --name sweep_serial     # same, without threads
+    python compose_sweep.py --transport ray                  # -> outputs/compose/sweep_ray.omex
 """
 from __future__ import annotations
 
@@ -54,10 +69,11 @@ OUT_DIR = HERE / "outputs" / "compose"
 LUMENS = (5.0, 2.0, 1.0, 0.5, 0.1)  # mM
 K_DIV_PC_UM = (40.0, 160.0)         # um
 
-ADDRESSES = {
-    "local:EulerSolver": "local:vivarium_tyssue.processes.eulersolver.EulerSolver",
-    "local:Gillespie": "local:vivarium_tyssue.processes.gillespie.Gillespie",
+CLASSES = {
+    "local:EulerSolver": "vivarium_tyssue.processes.eulersolver.EulerSolver",
+    "local:Gillespie": "vivarium_tyssue.processes.gillespie.Gillespie",
 }
+TRANSPORTS = ("threads", "serial", "ray")
 # What the solver writes to Tissue State: Gillespie reads face_df's unique_id,
 # cell_type, z and area; the analysis adds x/y. Listing every frame keeps the
 # per-step snapshot copy small (an unlisted frame is copied whole).
@@ -83,7 +99,7 @@ def _rewire(wires: dict, suffix: str) -> dict:
 
 
 def crypt_nodes(c: str, lumen: float, k_um: float, *, backend: str,
-                emit_every: int, full_frames: bool) -> dict:
+                emit_every: int, full_frames: bool, protocol: str = "local") -> dict:
     spec = copy.deepcopy(bd.build_spec(lumen, k_um))
     solver, gillespie = spec["Tyssue"], spec["Gillespie"]
 
@@ -97,7 +113,7 @@ def crypt_nodes(c: str, lumen: float, k_um: float, *, backend: str,
 
     nodes = {}
     for name, node in (("Tyssue", solver), ("Gillespie", gillespie)):
-        node["address"] = ADDRESSES[node["address"]]
+        node["address"] = f"{protocol}:{CLASSES[node['address']]}"
         node["inputs"] = _rewire(node["inputs"], c)
         node["outputs"] = _rewire(node["outputs"], c)
         nodes[f"{name} {c}"] = node
@@ -114,15 +130,41 @@ def crypt_nodes(c: str, lumen: float, k_um: float, *, backend: str,
     return nodes
 
 
-def build_document(grid: dict[str, tuple[float, float]], *, parallel: bool = True,
+def seed_initial_state(state: dict) -> None:
+    """Write each solver's ``initial_state()`` into its stores (Ray documents only)."""
+    from process_bigraph import allocate_core
+    from vivarium_tyssue.processes.eulersolver import EulerSolver
+
+    core, cache = allocate_core(), {}
+    for key, node in list(state.items()):
+        if not (key.startswith("Tyssue ") and isinstance(node, dict)
+                and node.get("address", "").endswith(".EulerSolver")):
+            continue
+        c = key[len("Tyssue "):]
+        cfg = copy.deepcopy(node["config"])
+        cfg["eptm"] = str(MESH)
+        sig = json.dumps(cfg, sort_keys=True, default=repr)
+        if sig not in cache:  # crypts share one solver config: build it once
+            cache[sig] = json.loads(json.dumps(EulerSolver(cfg, core=core).initial_state()["datasets"]))
+        state[f"Tissue State {c}"] = copy.deepcopy(cache[sig])
+        state[f"Behaviors {c}"] = []
+
+
+def build_document(grid: dict[str, tuple[float, float]], *, transport: str = "threads",
                    backend: str = "python", emit_every_h: float = 1.0,
                    full_frames: bool = False) -> dict:
+    if transport not in TRANSPORTS:
+        raise ValueError(f"transport {transport!r} not in {TRANSPORTS}")
     emit_every = max(1, int(round(emit_every_h / de.GILL_SOLVER_DT)))
+    protocol = "ray" if transport == "ray" else "local"
     state = {}
     for c, (lumen, k_um) in grid.items():
-        state.update(crypt_nodes(c, lumen, k_um, backend=backend,
-                                 emit_every=emit_every, full_frames=full_frames))
-    return {"state": state, "parallel_processes": parallel}
+        state.update(crypt_nodes(c, lumen, k_um, backend=backend, emit_every=emit_every,
+                                 full_frames=full_frames, protocol=protocol))
+    if transport == "ray":
+        seed_initial_state(state)
+        return {"state": state}
+    return {"state": state, "parallel_processes": transport == "threads"}
 
 
 def write(document: dict, name: str, out_dir: Path = OUT_DIR) -> tuple[Path, Path]:
@@ -140,8 +182,12 @@ def main():
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     ap.add_argument("--grid", default="full",
                     help="'full' or comma-separated crypt tags, e.g. lum5_K40,lum0.5_K160")
-    ap.add_argument("--name", default="sweep")
-    ap.add_argument("--serial", action="store_true", help="parallel_processes: false")
+    ap.add_argument("--name", default=None,
+                    help="output name (default sweep); --transport ray appends _ray")
+    ap.add_argument("--transport", choices=TRANSPORTS, default=None,
+                    help="threads (default): parallel_processes; serial; ray: ray: addresses")
+    ap.add_argument("--serial", action="store_true", help="alias for --transport serial")
+    ap.add_argument("--out-dir", type=Path, default=OUT_DIR)
     ap.add_argument("--backend", default="python", choices=["python", "rust"])
     ap.add_argument("--emit-every-h", type=float, default=1.0,
                     help="simulated hours between emitted face_df rows, per crypt")
@@ -157,12 +203,20 @@ def main():
             sys.exit(f"unknown crypt tags {unknown}; known: {list(grid)}")
         grid = {t: grid[t] for t in wanted}
 
-    doc = build_document(grid, parallel=not a.serial, backend=a.backend,
+    if a.serial and a.transport not in (None, "serial"):
+        sys.exit("--serial conflicts with --transport " + a.transport)
+    transport = "serial" if a.serial else (a.transport or "threads")
+    name = a.name or "sweep"
+    if transport == "ray" and not name.endswith("_ray"):
+        name += "_ray"  # a Ray document never overwrites a threads/serial one
+
+    doc = build_document(grid, transport=transport, backend=a.backend,
                          emit_every_h=a.emit_every_h, full_frames=a.full_frames)
-    pbg, omex = write(doc, a.name)
+    pbg, omex = write(doc, name, a.out_dir)
     print(f"{len(grid)} crypts: {', '.join(grid)}")
-    print(f"parallel_processes={not a.serial} backend={a.backend} "
-          f"emit every {a.emit_every_h:g} h")
+    print(f"transport={transport} backend={a.backend} emit every {a.emit_every_h:g} h")
+    if transport == "ray":
+        print(f"set RAY_SHARDS_DEFAULT={len(grid)} (else one actor per CPU per class)")
     print(f"document {pbg}\narchive  {omex}  (upload this; mesh {MESH.name} inside)")
     print("submit interval: ~336 for complete cell replacement (needs long-runs)")
 

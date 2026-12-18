@@ -61,3 +61,67 @@ Outputs go to `outputs/<condition>/rep<r>/` as `history.hf5`, `events.csv` and `
 - `steady_state_*.csv`
 
 It averages over whatever replicates exist and shows their spread.
+
+## compose-api sweep (one document)
+
+`compose_sweep.py` builds the whole Wnt × butyrate grid as **one** process-bigraph
+document for compose-api (https://compose.cam.uchc.edu, `/ui/simulations/new`):
+
+- **Grid:** full factorial, c_b,lum {5, 2, 1, 0.5, 0.1} mM × K_div,pc[z] {40, 160} µm, so 10 crypts. Tags look like
+  `lum0.5_K160`.
+- **Per crypt:** each crypt is `build_spec(lumen, k_div_pc_um)` with its stores renamed: `Tyssue <c>`,
+  `Gillespie <c>`, `Tissue State <c>`, `Behaviors <c>`, and so on. Crypts share only `global_time`.
+- **Recording:** `emitter <c>` (a RAMEmitter) records `face_df` (`unique_id, cell_type, x, y, z, area`) about once
+  per simulated hour.
+- **Top-level `parallel_processes: true`:** each tick's solver steps run on a thread pool, one per crypt
+  (`--serial` turns it off).
+- **What the cluster needs:**
+  - `backend: python`, because compose-api does not build the Rust kernels;
+  - registry-form addresses;
+  - `record_history: false`;
+  - the mesh named by its bare file name. The runner rewrites it to the copy inside the archive.
+
+```bash
+python compose_sweep.py                                       # outputs/compose/sweep.omex (10 crypts)
+python compose_sweep.py --grid lum5_K40,lum0.5_K160 --name mini
+python compose_results.py results_*.pber --csv sweep.csv      # composition + replacement per crypt
+```
+
+Upload the **`.omex`**, which zips `document.pbg` with `crypt_cylinder_stable.hf5`. A bare `.pbg` has no mesh.
+Sign in first, because an anonymous run is public. Fetch results with
+`compose-api results <id> --extract <dir>`.
+
+**Run length (production).** Run until the initial cells are completely replaced by divisions and extrusions. That
+takes about two weeks: `interval` ≈ **336** (1 time unit = 1 h). It is under compose-api's 1000-unit cap, but well
+past its default 30-minute SLURM limit, so it needs the `long-runs` role.
+
+How to check replacement:
+- In `compose_results.py`, `initial_intact` must reach 0 in every crypt.
+- `initial_intact` counts the t=0 cells that are still present and were never seen `dividing`.
+- Plain `unique_id` survival does not work for this: a mother keeps its id through division.
+- In a local 6 h single-crypt run, `initial_intact` fell 1.00 → 0.95.
+
+**Local check (2026-12-18).** The check used compose-api's own `runner.py` (release 0.7.133). It ran in a venv that
+mirrors the cluster:
+- engine 0.1.2 (`ae2c5b0`);
+- process-bigraph 1.11.2 and bigraph-schema 1.8.4;
+- pandas 3.1.2 and numpy 2.5.5;
+- no Rust kernels.
+
+Results:
+- **Correctness:** the 2-crypt `mini.omex` ran for 0.2 h, both threaded and serial. Each emitter kept its own
+  history, all values were finite, Gillespie committed cells, and the two conditions diverged.
+- **Single crypt, 6 h:** 704 → 729 faces, about 0.24 GB RSS.
+- **Throughput:** about 7–8 s of wall time per crypt per simulated hour on this Mac.
+- **Threads give no speedup.** Four crypts took 30.5 s serial and 37.8 s threaded per hour, and two crypts took
+  15.3 s and 17.8 s. User time equals wall time: the solver and Gillespie hold the GIL, so a threaded document uses
+  one core, with about 20% thread overhead.
+
+Projected cost of the full sweep, serial, from the early-run rate: 10 crypts × 336 h ≈ 6.5 h of wall time. Cell
+numbers drift later in a run, so treat this as approximate. A pilot submission measures the cluster's own rate.
+
+Emission timing: the emitter subsamples by tick count, not by time. Rows therefore land about every 0.9 h, not on
+exact hours. Each row carries its `global_time`.
+
+Not reproducible run to run: threads share the global RNGs, so crypts cannot be seeded individually. Compare
+aggregates across runs.
